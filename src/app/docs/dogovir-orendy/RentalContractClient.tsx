@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import Image from "next/image";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence, animate, useMotionValue } from "framer-motion";
 import {
@@ -20,9 +19,6 @@ import HeaderFoxFlat from "@/src/components/HeaderFoxFlat";
 import * as gTag from "@/lib/gtag";
 import { addDoc, collection, doc, increment, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-
-// 🔗 ПОСИЛАННЯ НА ВАШУ БАНКУ MONOBANK АБО LIQPAY
-const MONOBANK_JAR_URL = "https://send.monobank.ua/jar/2BrMzU78xp"; // Замініть на ваше посилання
 
 interface DocSection {
     icon: React.ElementType;
@@ -222,61 +218,6 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
     return <p className="text-xs font-bold tracking-wider text-white/30 uppercase mb-3">{children}</p>;
-}
-
-// Кнопка донату з пульсацією
-function MilitaryDonateButton({
-                                  onClick,
-                                  label = "Підтримати 79 ОШБр",
-                                  small = false,
-                              }: {
-    onClick: () => void;
-    label?: string;
-    small?: boolean;
-}) {
-    return (
-        <motion.a
-            href={MONOBANK_JAR_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={onClick}
-            animate={{
-                scale: [1, 1.04, 1],
-                boxShadow: [
-                    "0 10px 25px -5px rgba(59, 130, 246, 0.25)",
-                    "0 10px 35px -5px rgba(59, 130, 246, 0.45)",
-                    "0 10px 25px -5px rgba(59, 130, 246, 0.25)",
-                ],
-            }}
-            transition={{
-                duration: 1.8,
-                repeat: Infinity,
-                ease: "easeInOut",
-            }}
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.98 }}
-            className={`group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-blue-500 to-amber-400 font-bold text-black shadow-lg shadow-blue-500/25 transition-colors hover:brightness-105 ${
-                small
-                    ? "px-4 py-3 text-xs"
-                    : "px-5 py-3 text-sm sm:rounded-2xl sm:px-6 sm:py-3.5 sm:text-base"
-            }`}
-        >
-            <span>{label}</span>
-            <svg
-                className="h-4 w-4 flex-shrink-0 transition-transform group-hover:translate-x-0.5 sm:h-5 sm:w-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2.5}
-            >
-                <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"
-                />
-            </svg>
-        </motion.a>
-    );
 }
 
 const TOTAL_PAGES = 9;
@@ -564,11 +505,9 @@ function LightboxModal({
 function DocumentPreview({
                              onDownload,
                              downloading,
-                             onDonate,
                          }: {
     onDownload: () => void;
     downloading: boolean;
-    onDonate: () => void;
 }) {
     const [index, setIndex] = useState(0);
     const [direction, setDirection] = useState(1);
@@ -709,8 +648,8 @@ function DocumentPreview({
                 ))}
             </div>
 
-            {/* Блок з двома кнопками для зручності під прев'ю */}
-            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {/* Кнопка завантаження під прев'ю */}
+            <div className="mt-3">
                 <button
                     type="button"
                     onClick={onDownload}
@@ -720,8 +659,6 @@ function DocumentPreview({
                     <Download className="w-3.5 h-3.5 flex-shrink-0" strokeWidth={2.5} />
                     <span>{downloading ? "Завантаження…" : "Завантажити PDF"}</span>
                 </button>
-
-                <MilitaryDonateButton onClick={onDonate} label="Підтримати 79 ОШБр" small />
             </div>
 
             {mounted &&
@@ -852,27 +789,9 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
         } finally {
             setShowDownloadModal(false);
             setDownloading(false);
-            // Показуємо прохання про донат ПІСЛЯ того, як людина отримала файл —
-            // а не поки вона ще чекає завантаження.
+            // Показуємо подяку ПІСЛЯ того, як людина отримала файл
             setShowThanksModal(true);
         }
-    };
-
-    const handleDonateClick = () => {
-        gTag.event({
-            action: "click_donate_monobank",
-            category: "contract_page",
-            label: "79 ОШБр — Monobank Jar",
-        });
-    };
-
-    const handlePostDownloadDonateClick = () => {
-        handleDonateClick();
-        gTag.event({
-            action: "click_donate_post_download",
-            category: "contract_page",
-            label: "thanks_modal",
-        });
     };
 
     const fadeIn = (delay = 0) => ({
@@ -921,7 +840,6 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                         <DocumentPreview
                             onDownload={handleDownload}
                             downloading={downloading}
-                            onDonate={handleDonateClick}
                         />
                     </motion.div>
 
@@ -1225,29 +1143,21 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                             className="w-full max-w-sm rounded-2xl bg-[#111] p-8 text-center shadow-2xl"
                             style={{ border: "1px solid rgba(255,255,255,0.08)" }}
                         >
-                            <div className="mx-auto mb-4 w-14 h-14 rounded-full flex items-center justify-center bg-gradient-to-br from-blue-500/20 to-amber-400/20 border border-white/10">
-                                <Image
-                                    src="/images/tryzub.png"
-                                    alt="Тризуб"
-                                    width={28}
-                                    height={28}
-                                    className="w-7 h-7 object-contain"
-                                />
+                            <div className="mx-auto mb-4 w-14 h-14 rounded-full flex items-center justify-center bg-orange-500/15 border border-orange-500/25">
+                                <Download className="w-6 h-6 text-orange-400" strokeWidth={2.5} />
                             </div>
 
                             <p
                                 className="text-white font-bold mb-2"
                                 style={{ fontFamily: "'Unbounded', sans-serif", fontSize: "15px" }}
                             >
-                                Поки файл готується
+                                Готуємо ваш файл
                             </p>
                             <p className="text-sm text-white/55 leading-relaxed mb-5">
-                                Хлопці 79 ОШБр потребують допомоги прямо зараз.
+                                Зачекайте кілька секунд — PDF-документ формується.
                             </p>
 
-                            <MilitaryDonateButton onClick={handleDonateClick} />
-
-                            <div className="mt-5 flex items-center justify-center gap-1.5 text-[10px] text-white/25">
+                            <div className="flex items-center justify-center gap-1.5 text-[10px] text-white/25">
                                 <div className="w-2.5 h-2.5 rounded-full border-2 border-white/15 border-t-white/40 animate-spin" />
                                 <span>
                                     {secondsLeft > 0
@@ -1294,18 +1204,15 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                                 Договір завантажено
                             </p>
                             <p className="text-sm text-white/50 leading-relaxed mb-6">
-                                Можете допомогти 79 ОШБр.
-                                <br />
-                                Хлопцям потрібна підтримка.
+                                Роздрукуйте у двох примірниках і заповніть разом з другою стороною.
                             </p>
-
-                            <MilitaryDonateButton onClick={handlePostDownloadDonateClick} />
 
                             <button
                                 onClick={() => setShowThanksModal(false)}
-                                className="mt-3 text-xs text-white/30 hover:text-white/50 transition-colors"
+                                className="w-full py-3 px-6 rounded-xl bg-orange-500 text-black font-bold text-sm border-2 border-orange-500 hover:bg-transparent hover:text-orange-500 transition-all"
+                                style={{ fontFamily: "'Unbounded', sans-serif" }}
                             >
-                                Нехай іншим разом
+                                Зрозуміло
                             </button>
                         </div>
                     </div>,
