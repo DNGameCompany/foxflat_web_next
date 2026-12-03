@@ -25,46 +25,46 @@ interface ClientPublicOfferProps {
 
 export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) {
     return (
-        <main className="relative min-h-screen w-full overflow-hidden bg-black text-white">
+        <main className="relative w-full text-ink">
             <HeaderFoxFlat />
             <motion.section
                 initial={{ opacity: 0, y: 50 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6 }}
-                className="relative z-10 max-w-4xl mx-auto px-6 py-20"
+                className="relative max-w-[900px] mx-auto px-4 md:px-6 pt-6 md:pt-10 pb-14 md:pb-[72px]"
             >
-                <h1 className="text-4xl md:text-5xl font-bold text-center text-orange-500 mb-6">
+                <h1 className="text-[30px] md:text-[44px] leading-[1.15] font-bold tracking-[-0.02em] text-ink mb-3">
                     {pageData.title}
                 </h1>
-                <p className="text-neutral-400 text-center mb-12">
+                <p className="text-sm text-subtle mb-6 md:mb-8">
                     Останнє оновлення: {pageData.lastUpdated}
                 </p>
 
-                <section className="space-y-8 text-neutral-200">
+                <section className="space-y-8 break-words bg-surface border border-line rounded-block p-5 md:p-10 text-[#3D3D4D] text-base md:text-[17px] leading-[1.7] [&_p]:mb-3 [&_p:last-child]:mb-0 [&_strong]:text-ink">
                     <div>
                         <p>
                             Уважно ознайомтеся з текстом цього Договору. Якщо ви не погоджуєтеся з умовами,
                             запропонованими Виконавцем, ви маєте право відмовитися від використання
                             телеграм-бота. Додаткову інформацію можна отримати у службі підтримки
                             через Telegram:{' '}
-                            <a href={pageData.supportTelegram} className="text-orange-400 hover:text-orange-300">
+                            <a href={pageData.supportTelegram} className="text-accent-text-2 underline underline-offset-2 hover:text-accent-text">
                                 @FoxFlatSupport
                             </a>.
                         </p>
                     </div>
 
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">Інформація-підтвердження</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">Інформація-підтвердження</h2>
                         <p>
                             Сайт — відкритий для вільного візуального ознайомлення публічно доступний вебсайт{' '}
-                            <a href="https://foxflat.com.ua" className="text-orange-400 hover:text-orange-300">
+                            <a href="https://foxflat.com.ua" className="text-accent-text-2 underline underline-offset-2 hover:text-accent-text">
                                 foxflat.com.ua
                             </a>, що належить {pageData.executorDetails.name} та через який надаються послуги.
                         </p>
                     </div>
 
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">Преамбула</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">Преамбула</h2>
                         <p>
                             Перед використанням телеграм-бота FoxFlat, де розміщені всі матеріали та
                             функціонал, уважно ознайомтеся зі змістом цієї Публічної оферти, зокрема з
@@ -74,7 +74,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                     </div>
 
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">1. Загальні положення</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">1. Загальні положення</h2>
                         <ul className="list-none space-y-1">
                             <li>
                                 1.1. Цей документ є публічним договором (офертою) {pageData.executorDetails.name},
@@ -92,7 +92,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                             <li>
                                 1.4. Оферта діє безстроково до моменту її відкликання або зміни Виконавцем. Про
                                 зміни Виконавець повідомляє шляхом публікації оновленого тексту за адресою:{' '}
-                                <a href={pageData.offerUrl} className="text-orange-400 hover:text-orange-300">
+                                <a href={pageData.offerUrl} className="text-accent-text-2 underline underline-offset-2 hover:text-accent-text">
                                     {pageData.offerUrl}
                                 </a>, не пізніше ніж за 7 календарних днів до набрання ними чинності.
                             </li>
@@ -100,12 +100,12 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                     </div>
 
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">2. Термінологія</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">2. Термінологія</h2>
                         <ul className="list-none space-y-1">
                             <li>
                                 2.1. <strong>Телеграм-бот</strong> — сукупність програмних, інформаційних і
                                 медійних даних, доступних за адресою{' '}
-                                <a href={pageData.botUrl} className="text-orange-400 hover:text-orange-300">
+                                <a href={pageData.botUrl} className="text-accent-text-2 underline underline-offset-2 hover:text-accent-text">
                                     {pageData.botUrl}
                                 </a>, що надаються за платною передплатою.
                             </li>
@@ -130,12 +130,12 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                     </div>
 
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">3. Предмет договору</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">3. Предмет договору</h2>
                         <ul className="list-none space-y-1">
                             <li>
                                 3.1. Виконавець надає Замовнику інформаційні послуги у вигляді доступу до
                                 функціоналу телеграм-бота FoxFlat (
-                                <a href={pageData.botUrl} className="text-orange-400 hover:text-orange-300">
+                                <a href={pageData.botUrl} className="text-accent-text-2 underline underline-offset-2 hover:text-accent-text">
                                     {pageData.botUrl}
                                 </a>
                                 ) на умовах обраного Тарифу, а Замовник зобов&#39;язується сплатити абонентську
@@ -166,7 +166,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                     </div>
 
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">4. Ціна та порядок розрахунків</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">4. Ціна та порядок розрахунків</h2>
                         <ul className="list-none space-y-1">
                             <li>
                                 4.1. Вартість тарифного плану визначається у телеграм-боті на момент акцепту
@@ -197,7 +197,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                     </div>
 
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">5. Порядок надання акцепту</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">5. Порядок надання акцепту</h2>
                         <ul className="list-none space-y-1">
                             <li>
                                 5.1. Укладати Договір має право особа з повною цивільною дієздатністю. У разі
@@ -213,13 +213,13 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                                 <ul className="list-none ml-4 space-y-1">
                                     <li>
                                         5.4.1. Політика прийнятного використання (AUP):{' '}
-                                        <a href={pageData.aupUrl} className="text-orange-400 hover:text-orange-300">
+                                        <a href={pageData.aupUrl} className="text-accent-text-2 underline underline-offset-2 hover:text-accent-text">
                                             {pageData.aupUrl}
                                         </a>
                                     </li>
                                     <li>
                                         5.4.2. Політика конфіденційності:{' '}
-                                        <a href={pageData.privacyPolicyUrl} className="text-orange-400 hover:text-orange-300">
+                                        <a href={pageData.privacyPolicyUrl} className="text-accent-text-2 underline underline-offset-2 hover:text-accent-text">
                                             {pageData.privacyPolicyUrl}
                                         </a>
                                     </li>
@@ -230,7 +230,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                     </div>
 
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">6. Порядок надання послуг</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">6. Порядок надання послуг</h2>
                         <ul className="list-none space-y-1">
                             <li>
                                 6.1. Процедура надання послуг:
@@ -258,7 +258,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                         </ul>
                     </div>
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">7. Права та обов&apos;язки сторін</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">7. Права та обов&apos;язки сторін</h2>
                         <ul className="list-none space-y-1">
                             <li>
                                 7.1. <strong>Замовник має право:</strong>
@@ -301,7 +301,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                     </div>
 
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">8. Попередження про авторське право</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">8. Попередження про авторське право</h2>
                         <ul className="list-none space-y-1">
                             <li>
                                 8.1. Виконавець володіє авторськими правами на телеграм-бот FoxFlat і всі його
@@ -321,7 +321,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                     </div>
 
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">9. Умови та порядок скасування передплати</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">9. Умови та порядок скасування передплати</h2>
                         <ul className="list-none space-y-1">
                             <li>
                                 9.1. Видалення акаунта через налаштування бота видаляє профіль та дані Користувача,
@@ -338,7 +338,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                             </li>
                             <li>
                                 9.4. Спірні питання щодо якості послуг розглядаються за зверненням через Telegram:{' '}
-                                <a href={pageData.supportTelegram} className="text-orange-400 hover:text-orange-300">
+                                <a href={pageData.supportTelegram} className="text-accent-text-2 underline underline-offset-2 hover:text-accent-text">
                                     @FoxFlatSupport
                                 </a>.
                             </li>
@@ -351,7 +351,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                     </div>
 
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">10. Відповідальність</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">10. Відповідальність</h2>
                         <ul className="list-none space-y-1">
                             <li>
                                 10.1. Виконавець не відповідає за невідповідність очікувань Замовника результатам
@@ -368,7 +368,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                     </div>
 
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">11. Політика прийнятного використання (AUP)</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">11. Політика прийнятного використання (AUP)</h2>
                         <ul className="list-none space-y-1">
                             <li>11.1. Використання бота регулюється Політикою AUP, яка є частиною Договору.</li>
                             <li>
@@ -382,7 +382,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                             </li>
                             <li>
                                 11.3. Текст AUP доступний за адресою:{' '}
-                                <a href={pageData.aupUrl} className="text-orange-400 hover:text-orange-300">
+                                <a href={pageData.aupUrl} className="text-accent-text-2 underline underline-offset-2 hover:text-accent-text">
                                     {pageData.aupUrl}
                                 </a>.
                             </li>
@@ -390,7 +390,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                     </div>
 
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">12. Політика конфіденційності</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">12. Політика конфіденційності</h2>
                         <ul className="list-none space-y-1">
                             <li>
                                 12.1. Виконавець обробляє дані Замовника, необхідні для роботи сервісу (user_id,
@@ -398,7 +398,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                             </li>
                             <li>
                                 12.2. Деталі обробки даних викладено в Політиці конфіденційності:{' '}
-                                <a href={pageData.privacyPolicyUrl} className="text-orange-400 hover:text-orange-300">
+                                <a href={pageData.privacyPolicyUrl} className="text-accent-text-2 underline underline-offset-2 hover:text-accent-text">
                                     {pageData.privacyPolicyUrl}
                                 </a>.
                             </li>
@@ -406,7 +406,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                     </div>
 
                     <div>
-                        <h2 className="text-2xl font-semibold text-orange-400 mb-2">13. Реквізити Виконавця</h2>
+                        <h2 className="text-xl md:text-2xl font-bold text-ink leading-snug mb-3">13. Реквізити Виконавця</h2>
                         <p>
                             {pageData.executorDetails.name}
                             <br />
@@ -415,7 +415,7 @@ export default function ClientPublicOffer({ pageData }: ClientPublicOfferProps) 
                             Рахунок: {pageData.executorDetails.bankAccount}
                             <br />
                             Telegram:{' '}
-                            <a href={pageData.supportTelegram} className="text-orange-400 hover:text-orange-300">
+                            <a href={pageData.supportTelegram} className="text-accent-text-2 underline underline-offset-2 hover:text-accent-text">
                                 @FoxFlatSupport
                             </a>
                         </p>

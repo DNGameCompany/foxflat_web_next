@@ -23,12 +23,12 @@ export default function ThankYouPage() {
         title: 'Дякуємо за оплату!',
         description: 'Ваш платіж успішно оброблено. Доступ до функцій FoxFlat буде активовано автоматично.',
         telegramLink: 'https://t.me/FoxFlat_bot',
-        imageSrc: '/images/snapedit_1745754407639-removebg-preview.png',
-        imageAlt: 'Логотип FlatFox',
+        imageSrc: '/images/foxflat-logo.png',
+        imageAlt: 'Логотип FoxFlat',
     };
 
     return (
-        <div className="relative min-h-screen w-full overflow-hidden bg-black text-white flex items-center justify-center px-6">
+        <div className="min-h-screen w-full flex flex-col bg-page-mobile md:bg-page text-ink">
             <ClientThankYou pageData={pageData} />
             <FooterFoxFlat />
         </div>
