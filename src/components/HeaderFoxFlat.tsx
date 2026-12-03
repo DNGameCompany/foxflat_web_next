@@ -75,7 +75,7 @@ export default function HeaderFoxFlat() {
                                 href={href}
                                 aria-current={active ? 'page' : undefined}
                                 className={`px-3 py-2.5 rounded-btn no-underline transition-colors ${
-                                    active ? 'text-accent-text' : 'text-ink hover:text-accent-text-2'
+                                    active ? 'bg-peach-tint text-accent-text' : 'text-ink hover:text-accent-text-2'
                                 }`}
                             >
                                 {label}
