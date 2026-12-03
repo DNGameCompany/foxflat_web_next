@@ -4,31 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { event } from "@/lib/gtag";
 import { buttonClass } from "@/src/components/ui/Button";
+import { CITIES } from "@/src/components/main/cities";
 
-const CITIES = [
-    { slug: "kyiv",            name: "Київ" },
-    { slug: "lviv",            name: "Львів" },
-    { slug: "odesa",           name: "Одеса" },
-    { slug: "kharkiv",         name: "Харків" },
-    { slug: "dnipro",          name: "Дніпро" },
-    { slug: "zaporizhzhia",    name: "Запоріжжя" },
-    { slug: "vinnytsia",       name: "Вінниця" },
-    { slug: "mykolaiv",        name: "Миколаїв" },
-    { slug: "kherson",         name: "Херсон" },
-    { slug: "chernihiv",       name: "Чернігів" },
-    { slug: "poltava",         name: "Полтава" },
-    { slug: "cherkasy",        name: "Черкаси" },
-    { slug: "sumy",            name: "Суми" },
-    { slug: "zhytomyr",        name: "Житомир" },
-    { slug: "rivne",           name: "Рівне" },
-    { slug: "lutsk",           name: "Луцьк" },
-    { slug: "ternopil",        name: "Тернопіль" },
-    { slug: "khmelnytskyi",    name: "Хмельницький" },
-    { slug: "kropyvnytskyi",   name: "Кропивницький" },
-    { slug: "uzhhorod",        name: "Ужгород" },
-    { slug: "ivano-frankivsk", name: "Івано-Франківськ" },
-    { slug: "chernivtsi",      name: "Чернівці" },
-];
 
 const TOOLS = [
     { href: "/tools/calculator",    label: "Калькулятор оренди" },
@@ -94,7 +71,7 @@ export default function FooterFoxFlat() {
 
             {/* ── Десктоп / планшет ── */}
             <div className="hidden md:block">
-                <div className="max-w-container mx-auto px-6 pt-14 grid gap-12 md:grid-cols-2 lg:grid-cols-[280px_1fr_200px_210px]">
+                <div className="max-w-container mx-auto px-6 pt-14 grid gap-12 md:grid-cols-2 xl:grid-cols-[280px_1fr_200px_210px]">
                     <div className="flex flex-col gap-4">
                         <Brand size="lg" />
                         <p className="text-[15px] leading-[1.55] text-footer-text">{DESCRIPTION}</p>
@@ -206,7 +183,7 @@ export default function FooterFoxFlat() {
                     ))}
                     <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer"
                        className="text-peach hover:text-white no-underline min-h-11 flex items-center">
-                        Підтримка
+                        Напиши в підтримку
                     </a>
                 </div>
 

@@ -1,298 +1,209 @@
 'use client';
 
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import Link from 'next/link';
-
-const IconBot = () => (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="8" width="18" height="13" rx="3" />
-        <path d="M9 8V6a3 3 0 0 1 6 0v2" />
-        <circle cx="9" cy="14" r="1.2" fill="currentColor" stroke="none" />
-        <circle cx="15" cy="14" r="1.2" fill="currentColor" stroke="none" />
-        <path d="M9 18h6" />
-    </svg>
-);
-
-const IconFilter = () => (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 5h18M6 10h12M9 15h6M11 20h2" />
-    </svg>
-);
-
-const IconBell = () => (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M6 10a6 6 0 0 1 12 0c0 4 2 6 2 6H4s2-2 2-6" />
-        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-        <circle cx="18" cy="5" r="3" fill="#F97316" stroke="none" />
-    </svg>
-);
-
-const IconHome = () => (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9.5z" />
-        <path d="M9 21V12h6v9" />
-    </svg>
-);
+import { buttonClass } from '@/src/components/ui/Button';
 
 const steps = [
     {
         num: '01',
-        Icon: IconBot,
         title: 'Обери місто',
-        desc: 'Відкрий бота в Telegram і обери місто. Реєстрація на сайтах не потрібна, моніторинг стартує одразу.',
         highlight: 'Старт за кілька секунд',
+        desc: 'Відкрий бота в Telegram і обери місто. Реєстрація на сайтах не потрібна, моніторинг стартує одразу.',
         detail: 'Працює в Telegram на iOS, Android та десктопі',
     },
     {
         num: '02',
-        Icon: IconFilter,
         title: 'Налаштуй фільтри',
-        desc: "Вкажи ціну та кількість кімнат — бот запамʼятає і надсилатиме лише відповідні оголошення. У Premium також доступні район, площа та поверх.",
         highlight: 'Налаштуй один раз',
+        desc: 'Вкажи ціну та кількість кімнат — бот запамʼятає і надсилатиме лише відповідні оголошення. У Premium також доступні район, площа та поверх.',
         detail: 'Фільтри можна змінювати будь-коли — скільки завгодно разів',
     },
     {
         num: '03',
-        Icon: IconBell,
         title: 'Отримуй сповіщення',
-        desc: 'Бот перевіряє платформи кожні 15 хвилин і надсилає нові оголошення, що підходять під твої фільтри. У Premium вони приходять після кожної перевірки, у Free — підбіркою не частіше ніж раз на 30 хвилин. Якщо нових немає, сповіщень не буде.',
         highlight: 'Лише нові',
+        desc: 'Бот перевіряє платформи кожні 15 хвилин і надсилає нові оголошення, що підходять під твої фільтри. У Premium вони приходять після кожної перевірки, у Free — підбіркою не частіше ніж раз на 30 хвилин. Якщо нових немає, сповіщень не буде.',
         detail: 'Без архіву й перегляду бази — тільки нові оголошення',
     },
     {
         num: '04',
-        Icon: IconHome,
         title: 'Звʼяжись з автором',
-        desc: "Перейди за посиланням до оголошення на сайті-джерелі й звʼяжись з автором оголошення напряму.",
         highlight: 'Напряму',
+        desc: 'Перейди за посиланням до оголошення на сайті-джерелі й звʼяжись з автором оголошення напряму.',
         detail: 'FoxFlat не є посередником і не бере участі в угоді',
     },
 ];
 
+const AUTO_MS = 6000;
+// Крок кнопок: min-h 76px + gap 8px
+const STEP_PITCH = 84;
+
+function Paw({ on, left, top, rotate }: { on: boolean; left: number; top: number; rotate: number }) {
+    return (
+        <span
+            aria-hidden="true"
+            className="absolute z-[2] pointer-events-none w-3.5 h-3.5"
+            style={{ left, top, transform: `rotate(${rotate}deg) rotate(180deg)` }}
+        >
+            <svg
+                width="14" height="14" viewBox="0 0 24 24"
+                style={{ fill: on ? '#FF6833' : '#E9D8CF', opacity: on ? 1 : 0.8, transition: 'fill .4s, opacity .4s' }}
+            >
+                <ellipse cx="12" cy="16" rx="5.2" ry="4.4" />
+                <ellipse cx="5.5" cy="10" rx="2.2" ry="2.8" />
+                <ellipse cx="10" cy="6.5" rx="2.2" ry="2.8" />
+                <ellipse cx="14.5" cy="6.5" rx="2.2" ry="2.8" />
+                <ellipse cx="18.8" cy="10" rx="2.2" ry="2.8" />
+            </svg>
+        </span>
+    );
+}
+
 export default function HowItWorksFoxFlat() {
-    const [activeStep, setActiveStep] = useState<number>(0);
+    const [step, setStep] = useState(0);
+    const paused = useRef(false);
+    const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+    const uid = useId();
+
+    // Автоперемикання кожні 6 с, доки користувач не обрав крок сам
+    useEffect(() => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const iv = window.setInterval(() => {
+            if (!paused.current && !document.hidden) setStep((s) => (s + 1) % steps.length);
+        }, AUTO_MS);
+        return () => clearInterval(iv);
+    }, []);
+
+    const pick = (i: number, focus = false) => {
+        paused.current = true;
+        setStep(i);
+        if (focus) tabRefs.current[i]?.focus();
+    };
+
+    const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+        const keys: Record<string, number> = {
+            ArrowDown: step + 1, ArrowRight: step + 1, ArrowUp: step - 1, ArrowLeft: step - 1,
+            Home: 0, End: steps.length - 1,
+        };
+        if (!(e.key in keys)) return;
+        e.preventDefault();
+        pick((keys[e.key] + steps.length) % steps.length, true);
+    };
+
+    const cur = steps[step];
 
     return (
-        <section className="relative py-28 px-6 overflow-hidden">
-            <div
-                className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[500px] h-[500px] pointer-events-none"
-                style={{ background: 'radial-gradient(ellipse, rgba(249,115,22,0.05) 0%, transparent 65%)' }}
-            />
+        <section id="how" className="max-w-container mx-auto px-4 md:px-6 pt-10 md:pt-14 flex flex-col gap-7 scroll-mt-20">
+            <div className="flex flex-col gap-2 max-w-[640px]">
+                <h2 className="m-0 text-[26px] md:text-[34px] font-bold tracking-[-0.01em] leading-tight">Як працює FoxFlat: 4 прості кроки</h2>
+                <p className="m-0 text-base md:text-[17px] leading-[1.6] text-muted">Без реєстрації на сайтах — тільки нові оголошення прямо в Telegram</p>
+            </div>
 
-            <div className="relative max-w-6xl mx-auto">
-                <motion.p
-                    initial={{ opacity: 0 }}
-                    whileInView={{ opacity: 1 }}
-                    viewport={{ once: true }}
-                    className="text-center text-xs font-bold tracking-widest text-orange-500 uppercase mb-4"
+            <div className="flex flex-wrap gap-6 items-stretch">
+                <div
+                    role="tablist"
+                    aria-label="Кроки"
+                    aria-orientation="vertical"
+                    onKeyDown={onKeyDown}
+                    className="relative flex-[1_1_380px] min-w-0 flex flex-col gap-2"
                 >
-                    Як це працює
-                </motion.p>
+                    {/* Доріжка слідів лап між номерами — зафарбовується до активного кроку */}
+                    {[0, 1, 2].flatMap((i) =>
+                        [0, 1].map((j) => (
+                            <Paw
+                                key={`${i}-${j}`}
+                                on={i < step}
+                                left={j ? 39 : 27}
+                                top={66 + i * STEP_PITCH + j * 14}
+                                rotate={j ? 12 : -12}
+                            />
+                        )),
+                    )}
 
-                <motion.h2
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.5 }}
-                    className="text-center font-black mb-4 leading-tight"
-                    style={{
-                        fontFamily: "'Unbounded', sans-serif",
-                        fontSize: 'clamp(26px, 3.5vw, 42px)',
-                        letterSpacing: '-1px',
-                    }}
-                >
-                    Як працює FoxFlat: 4 прості кроки
-                </motion.h2>
-
-                <motion.p
-                    initial={{ opacity: 0 }}
-                    whileInView={{ opacity: 1 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: 0.15 }}
-                    className="text-center text-white/40 text-base max-w-md mx-auto mb-20 leading-relaxed"
-                >
-                    Без реєстрації на сайтах — тільки нові оголошення прямо в Telegram
-                </motion.p>
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 items-start">
-                    <div className="relative">
-                        <div className="absolute left-[27px] top-4 bottom-4 w-px bg-white/[0.06]" />
-                        <motion.div
-                            className="absolute left-[27px] top-4 w-px bg-gradient-to-b from-orange-500/70 to-orange-500/10"
-                            initial={{ height: '0%' }}
-                            whileInView={{ height: '100%' }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 1.4, ease: 'easeInOut', delay: 0.4 }}
-                        />
-
-                        <div className="flex flex-col gap-3">
-                            {steps.map((step, i) => {
-                                const isActive = activeStep === i;
-                                return (
-                                    <motion.div
-                                        key={step.num}
-                                        initial={{ opacity: 0, x: -24 }}
-                                        whileInView={{ opacity: 1, x: 0 }}
-                                        viewport={{ once: true }}
-                                        transition={{ duration: 0.45, delay: i * 0.1 + 0.3 }}
-                                        onMouseEnter={() => setActiveStep(i)}
-                                        className={`relative flex items-center gap-5 pl-16 pr-5 py-5 rounded-2xl cursor-pointer transition-all duration-300 ${
-                                            isActive
-                                                ? 'bg-white/[0.04] border border-orange-500/25'
-                                                : 'border border-transparent hover:bg-white/[0.02]'
-                                        }`}
-                                    >
-                                        <div className={`absolute left-[19px] w-[17px] h-[17px] rounded-full border-2 flex items-center justify-center transition-all duration-300 z-10 ${
-                                            isActive
-                                                ? 'border-orange-500 bg-orange-500/20 scale-125'
-                                                : 'border-white/20 bg-black'
-                                        }`}>
-                                            {isActive && (
-                                                <div className="w-[7px] h-[7px] rounded-full bg-orange-500" />
-                                            )}
-                                        </div>
-
-                                        <div className={`flex-shrink-0 p-2.5 rounded-xl border transition-all duration-300 ${
-                                            isActive
-                                                ? 'bg-orange-500/15 border-orange-500/30 text-orange-400'
-                                                : 'bg-white/[0.03] border-white/[0.07] text-white/30'
-                                        }`}>
-                                            <step.Icon />
-                                        </div>
-
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center gap-3 mb-0.5">
-                                                <span
-                                                    className={`font-bold leading-snug transition-colors duration-300 ${isActive ? 'text-white' : 'text-white/50'}`}
-                                                    style={{ fontFamily: "'Unbounded', sans-serif", fontSize: '14px' }}
-                                                >
-                                                    {step.title}
-                                                </span>
-                                            </div>
-                                            <span className={`text-xs transition-colors duration-300 ${isActive ? 'text-orange-400/80' : 'text-white/20'}`}>
-                                                {step.highlight}
-                                            </span>
-                                        </div>
-
-                                        <span
-                                            className={`flex-shrink-0 text-sm font-bold transition-colors duration-300 ${isActive ? 'text-orange-500/50' : 'text-white/10'}`}
-                                            style={{ fontFamily: "'Unbounded', sans-serif" }}
-                                        >
-                                            {step.num}
-                                        </span>
-                                    </motion.div>
-                                );
-                            })}
-                        </div>
-                    </div>
-
-                    <div className="lg:sticky lg:top-32">
-                        <AnimatePresence mode="wait">
-                            {steps.map((step, i) =>
-                                activeStep === i ? (
-                                    <motion.div
-                                        key={step.num}
-                                        initial={{ opacity: 0, x: 30 }}
-                                        animate={{ opacity: 1, x: 0 }}
-                                        exit={{ opacity: 0, x: -20 }}
-                                        transition={{ duration: 0.35, ease: 'easeOut' }}
-                                        className="relative overflow-hidden rounded-3xl border border-white/[0.07] bg-white/[0.025] p-10"
-                                    >
-                                        <div
-                                            className="absolute -top-4 -right-4 font-black text-white/[0.04] select-none pointer-events-none leading-none"
-                                            style={{
-                                                fontFamily: "'Unbounded', sans-serif",
-                                                fontSize: '160px',
-                                                letterSpacing: '-8px',
-                                            }}
-                                        >
-                                            {step.num}
-                                        </div>
-
-                                        <div
-                                            className="absolute top-0 right-0 w-64 h-64 pointer-events-none"
-                                            style={{ background: 'radial-gradient(circle at 80% 20%, rgba(249,115,22,0.07) 0%, transparent 60%)' }}
-                                        />
-
-                                        <div className="inline-flex p-4 rounded-2xl bg-orange-500/10 border border-orange-500/20 text-orange-400 mb-8">
-                                            <div style={{ transform: 'scale(1.4)', transformOrigin: 'center' }}>
-                                                <step.Icon />
-                                            </div>
-                                        </div>
-
-                                        <p className="text-xs font-bold tracking-widest text-orange-500 uppercase mb-3">
-                                            Крок {step.num}
-                                        </p>
-
-                                        <h3
-                                            className="font-black text-white mb-4 leading-tight"
-                                            style={{
-                                                fontFamily: "'Unbounded', sans-serif",
-                                                fontSize: 'clamp(22px, 2.5vw, 30px)',
-                                                letterSpacing: '-0.5px',
-                                            }}
-                                        >
-                                            {step.title}
-                                        </h3>
-
-                                        <p className="text-white/50 leading-relaxed mb-8 text-[15px]">
-                                            {step.desc}
-                                        </p>
-
-                                        <div className="flex items-center gap-3 pt-6 border-t border-white/[0.06]">
-                                            <div className="w-1.5 h-1.5 rounded-full bg-orange-500 flex-shrink-0" />
-                                            <span className="text-sm text-white/35">{step.detail}</span>
-                                        </div>
-
-                                        <div className="flex gap-1.5 mt-6">
-                                            {steps.map((_, idx) => (
-                                                <div
-                                                    key={idx}
-                                                    className={`h-[3px] rounded-full transition-all duration-300 ${
-                                                        idx === i
-                                                            ? 'bg-orange-500 w-8'
-                                                            : idx < i
-                                                                ? 'bg-orange-500/30 w-3'
-                                                                : 'bg-white/10 w-3'
-                                                    }`}
-                                                />
-                                            ))}
-                                        </div>
-                                    </motion.div>
-                                ) : null
-                            )}
-                        </AnimatePresence>
-                    </div>
+                    {steps.map((s, i) => {
+                        const on = step === i;
+                        return (
+                            <button
+                                key={s.num}
+                                ref={(el) => { tabRefs.current[i] = el; }}
+                                id={`${uid}-tab-${i}`}
+                                type="button"
+                                role="tab"
+                                aria-selected={on}
+                                aria-controls={`${uid}-panel`}
+                                tabIndex={on ? 0 : -1}
+                                onClick={() => pick(i)}
+                                className={`relative overflow-hidden w-full min-h-[76px] px-[18px] py-3.5 rounded-[18px] flex gap-3.5 items-center text-left transition-colors border ${
+                                    on ? 'bg-surface border-[#FFD3C0] shadow-[0_8px_24px_rgba(34,34,46,0.06)]' : 'bg-transparent border-transparent hover:bg-surface/60'
+                                }`}
+                            >
+                                <span className={`w-11 h-11 shrink-0 rounded-btn text-[15px] font-bold flex items-center justify-center transition-colors ${
+                                    on ? 'bg-accent text-ink' : 'bg-[#F3F0EE] text-muted'
+                                }`}>
+                                    {s.num}
+                                </span>
+                                <span className="flex-1 flex flex-col gap-0.5">
+                                    <span className="text-[17px] font-bold text-ink">{s.title}</span>
+                                    <span className="text-sm text-muted">{s.highlight}</span>
+                                </span>
+                                <span
+                                    aria-hidden="true"
+                                    className="absolute left-0 bottom-0 h-[3px] bg-accent transition-[width] duration-300"
+                                    style={{ width: on ? '100%' : 0 }}
+                                />
+                            </button>
+                        );
+                    })}
                 </div>
 
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: 0.5 }}
-                    className="flex flex-col items-center mt-16 gap-4"
+                <div
+                    id={`${uid}-panel`}
+                    role="tabpanel"
+                    aria-labelledby={`${uid}-tab-${step}`}
+                    className="flex-[1.2_1_440px] min-w-0 bg-surface border border-line rounded-3xl shadow-card p-6 md:p-8 flex flex-col gap-3.5 relative overflow-hidden"
                 >
-                    <a
-                        href="https://t.me/FoxFlat_bot?start=website"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-3 bg-orange-500 hover:bg-transparent text-black hover:text-orange-500 font-bold px-8 py-4 rounded-xl border-2 border-orange-500 transition-all duration-200"
-                        style={{ fontFamily: "'Unbounded', sans-serif", fontSize: '13px' }}
-                    >
-                        <span>Налаштувати сповіщення</span>
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                            <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                    </a>
+                    <span aria-hidden="true" className="absolute right-5 top-1 text-[120px] font-bold text-peach-tint leading-none select-none">{cur.num}</span>
+                    <span className="relative text-[13px] font-bold tracking-[0.06em] text-accent-text">КРОК {cur.num}</span>
+                    <h3 className="relative m-0 text-[22px] md:text-[26px] font-bold">{cur.title}</h3>
+                    <p className="relative m-0 text-base md:text-[17px] leading-[1.65] text-[#3D3D4D]">{cur.desc}</p>
+                    <div className="mt-auto pt-4 border-t border-[#F3F0EE] flex gap-2.5 items-center text-[15px] text-muted">
+                        <span aria-hidden="true" className="w-2 h-2 shrink-0 rounded-full bg-accent" />
+                        {cur.detail}
+                    </div>
+                    <div className="flex justify-between items-center">
+                        <div aria-hidden="true" className="flex gap-1.5">
+                            {steps.map((s, i) => (
+                                <span
+                                    key={s.num}
+                                    className="h-1.5 rounded-[3px] transition-all duration-300"
+                                    style={{ width: step === i ? 28 : 10, background: step === i ? '#FF6833' : '#E6E2DF' }}
+                                />
+                            ))}
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => pick((step + 1) % steps.length)}
+                            className={buttonClass('secondary', 'sm', 'font-medium')}
+                        >
+                            Далі →
+                        </button>
+                    </div>
+                </div>
+            </div>
 
-                    <Link
-                        href="/tools/calculator"
-                        className="text-xs text-white/50 hover:text-orange-500 transition-colors border-b border-white/20 hover:border-orange-500/50 pb-0.5"
-                    >
-                        Калькулятор витрат на оренду →
-                    </Link>
-                </motion.div>
+            <div className="flex flex-wrap gap-5 items-center">
+                <a
+                    href="https://t.me/FoxFlat_bot?start=website"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonClass('primary', 'md', 'w-full sm:w-auto')}
+                >
+                    Налаштувати сповіщення →
+                </a>
+                <Link href="/tools/calculator" className="text-base font-medium text-ink hover:text-accent-text-2 underline underline-offset-2">
+                    Калькулятор витрат на оренду →
+                </Link>
             </div>
         </section>
     );

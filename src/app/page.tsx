@@ -129,7 +129,7 @@ export default async function HomePage() {
         : '4.9';
 
     return (
-        <div className="relative min-h-screen w-full overflow-hidden bg-[#0f0f0f] text-white">
+        <div className="min-h-screen w-full flex flex-col bg-page-mobile md:bg-page text-ink">
             <main>
                 <ClientHome blogPosts={blogPosts} initialReviews={reviews} />
 

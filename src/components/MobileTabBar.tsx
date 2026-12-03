@@ -9,12 +9,12 @@ type Tab = { href: string; label: string; icon: ReactNode };
 const TABS: Tab[] = [
     {
         href: '/',
-        label: 'Пошук',
+        label: 'Головна',
         icon: <path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z" />,
     },
     {
         href: '/tools/calculator',
-        label: 'Витрати',
+        label: 'Калькулятор',
         icon: (
             <>
                 <rect x="5" y="3" width="14" height="18" rx="2" />
@@ -24,7 +24,7 @@ const TABS: Tab[] = [
     },
     {
         href: '/tools/checklist',
-        label: 'Огляд',
+        label: 'Чеклист',
         icon: <path d="M4 6l2 2 3-3M4 13l2 2 3-3M12 7h8M12 14h8M12 20h8" />,
     },
     {

@@ -6,15 +6,16 @@ import { usePathname } from 'next/navigation';
 import { buttonClass } from '@/src/components/ui/Button';
 
 const BOT_URL = 'https://t.me/FoxFlat_bot?start=website_header';
+const brandClass = 'text-ink font-bold tracking-[-0.02em] text-[30px] lg:text-xl lg:tracking-normal select-none';
 
 type NavLink = { href: string; label: string; inTabBar?: boolean };
 
 // Порядок як у макеті. inTabBar — пункт уже є в нижній панелі на телефоні,
 // тож у бургері його показуємо лише там, де панелі немає (md…lg).
 const NAV_LINKS: NavLink[] = [
-    { href: '/tools/calculator',    label: 'Калькулятор', inTabBar: true },
-    { href: '/tools/checklist',     label: 'Чеклист',     inTabBar: true },
-    { href: '/docs/dogovir-orendy', label: 'Договір',     inTabBar: true },
+    { href: '/tools/calculator',    label: 'Калькулятор оренди', inTabBar: true },
+    { href: '/tools/checklist',     label: 'Чек лист огляду',    inTabBar: true },
+    { href: '/docs/dogovir-orendy', label: 'Договір оренди',     inTabBar: true },
     { href: '/blog',                label: 'Блог' },
     { href: '/reviews',             label: 'Відгуки' },
     { href: '/contacts',            label: 'Контакти' },
@@ -58,12 +59,11 @@ export default function HeaderFoxFlat() {
             <div className="max-w-container mx-auto px-4 pt-[calc(env(safe-area-inset-top,0px)+20px)] pb-2 lg:px-6 lg:py-3 flex flex-wrap gap-4 items-center justify-between">
 
                 {/* Лише слово — логотипа в шапці свідомо немає */}
-                <Link
-                    href="/"
-                    className="no-underline text-ink hover:text-ink font-bold tracking-[-0.02em] text-[30px] lg:text-xl lg:tracking-normal"
-                >
-                    FoxFlat
-                </Link>
+                {pathname === '/' ? (
+                    <span className={brandClass}>FoxFlat</span>
+                ) : (
+                    <Link href="/" className={`${brandClass} no-underline hover:text-ink`}>FoxFlat</Link>
+                )}
 
                 {/* Десктоп */}
                 <nav aria-label="Головне меню" className="hidden lg:flex flex-wrap gap-1 items-center text-[15px] font-medium">

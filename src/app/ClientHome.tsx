@@ -1,20 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import Link from 'next/link';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import HeaderFoxFlat from '@/src/components/HeaderFoxFlat';
-import AnimatedBackground from '@/src/components/AnimatedBackground';
 import HeroFoxFlat from '@/src/components/main/HeroFoxFlat';
 import FeatureFoxFlat from '@/src/components/main/FeatureFoxFlat';
 import PricingFoxFlat from '@/src/components/main/PricingFoxFlat';
 import CtaFoxFlat from '@/src/components/main/CtaFoxFlat';
 import { Review } from '@/src/app/reviews/page';
 import ClientReviewsHome from "@/src/components/main/ReviewsFoxFlat";
-
-// ── нові секції ──────────────────────────────────────────────
-import StatsCounterFoxFlat from '@/src/components/main/StatsCounterFoxFlat';
 import HowItWorksFoxFlat from '@/src/components/main/HowItWorksFoxFlat';
 import FaqFoxFlat from '@/src/components/main/FAQFoxFlat';
 import CitiesFoxFlat from "@/src/components/main/CitiesFoxFlat";
@@ -40,7 +36,6 @@ export default function ClientHome({
     blogPosts?: BlogPost[];
     initialReviews?: Review[];
 }) {
-    const [showScrollHint, setShowScrollHint] = useState(true);
     const [reviews, setReviews] = useState<Review[]>(initialReviews);
     const [loading, setLoading] = useState(initialReviews.length === 0);
 
@@ -67,129 +62,55 @@ export default function ClientHome({
         fetchReviews();
     }, [initialReviews.length]);
 
-    useEffect(() => {
-        const handleScroll = () => {
-            setShowScrollHint(window.scrollY <= 100);
-        };
-        window.addEventListener('scroll', handleScroll);
-        return () => window.removeEventListener('scroll', handleScroll);
-    }, []);
-
-    const fadeInSection = {
-        initial: { opacity: 0, y: 50 },
-        whileInView: { opacity: 1, y: 0 },
-        transition: { duration: 0.6 },
-        viewport: { once: true },
-    };
+    const avgRating = reviews.length
+        ? (reviews.reduce((s, r) => s + (r.rating || 0), 0) / reviews.length).toLocaleString('uk-UA', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+        : null;
 
     return (
-        <main className="relative min-h-screen w-full overflow-hidden bg-black">
-            <AnimatedBackground />
+        <main className="relative w-full bg-page-mobile md:bg-page text-ink">
             <HeaderFoxFlat />
-            <div className="h-14" />
             <HeroFoxFlat />
 
-            {/* тонкий розділювач */}
-            <div className="max-w-4xl mx-auto px-4">
-                <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-            </div>
+            <HowItWorksFoxFlat />
+            <FeatureFoxFlat />
+            <PricingFoxFlat />
+            <ResourcesStripFoxFlat />
 
-            {showScrollHint && (
-                <span className="fixed bottom-6 left-1/2 -translate-x-1/2 animate-bounce text-orange-400 z-10 text-3xl pointer-events-none select-none">
-                    ↓
-                </span>
+            {loading ? (
+                <p className="max-w-container mx-auto px-4 md:px-6 pt-14 text-subtle">Завантаження відгуків...</p>
+            ) : (
+                <ClientReviewsHome reviews={reviews} />
             )}
 
-            {/* ── Лічильники довіри ── */}
-            <motion.section {...fadeInSection}>
-                <StatsCounterFoxFlat />
-            </motion.section>
-
-            {/* тонкий розділювач */}
-            <div className="max-w-4xl mx-auto px-4">
-                <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-            </div>
-
-            {/* ── Як це працює ── */}
-            <motion.section {...fadeInSection}>
-                <HowItWorksFoxFlat />
-            </motion.section>
-
-            {/* ── Переваги ── */}
-            <motion.section {...fadeInSection}>
-                <FeatureFoxFlat />
-            </motion.section>
-
-            {/* ── Ціни ── */}
-            <motion.section {...fadeInSection}>
-                <PricingFoxFlat />
-            </motion.section>
-
-            {/* тонкий розділювач */}
-            <div className="max-w-4xl mx-auto px-4">
-                <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-            </div>
-
-            {/* ── Відгуки ── */}
-            <motion.section {...fadeInSection}>
-                {loading ? (
-                    <div className="text-center py-16 text-orange-400 text-2xl animate-pulse">
-                        Завантаження відгуків...
-                    </div>
-                ) : (
-                    <ClientReviewsHome reviews={reviews} />
-                )}
-            </motion.section>
-
-            {/* тонкий розділювач */}
-            <div className="max-w-4xl mx-auto px-4">
-                <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-            </div>
-
-            <motion.section {...fadeInSection}>
-                <BlogPreviewFoxFlat posts={blogPosts} />
-            </motion.section>
-
-            {/* тонкий розділювач */}
-            <div className="max-w-4xl mx-auto px-4">
-                <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-            </div>
-
-            {/* ── Корисні ресурси ── */}
-            <motion.section {...fadeInSection}>
-                <ResourcesStripFoxFlat />
-            </motion.section>
-
-            {/* тонкий розділювач */}
-            <div className="max-w-4xl mx-auto px-4">
-                <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-            </div>
-
-            {/* ── FAQ ── */}
-            <motion.section {...fadeInSection}>
-                <FaqFoxFlat />
-            </motion.section>
-
-            {/* ── Фінальний CTA ── */}
-            <motion.section {...fadeInSection}>
-                <CtaFoxFlat />
-            </motion.section>
-
-            {/* тонкий розділювач */}
-            <div className="max-w-4xl mx-auto px-4">
-                <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-            </div>
+            <BlogPreviewFoxFlat posts={blogPosts} />
+            <FaqFoxFlat />
+            <CtaFoxFlat />
 
             {/* ── Екосистема Fox — тимчасово прихована до редизайну блоку ──
-            <motion.section {...fadeInSection}>
-                <EcosystemFoxFlat />
-            </motion.section>
+            <EcosystemFoxFlat />
             */}
 
-            {/* Cities */}
-            <motion.section {...fadeInSection}>
-                <CitiesFoxFlat />
-            </motion.section>
+            <CitiesFoxFlat />
+
+            {/* «Ще» — швидкі переходи як у мобільному макеті */}
+            <nav aria-label="Ще" className="md:hidden px-4 pb-8 flex flex-col gap-2">
+                <span className="px-1.5 text-[13px] font-bold text-subtle uppercase tracking-[0.04em]">Ще</span>
+                <ul className="bg-surface rounded-2xl overflow-hidden">
+                    {[
+                        { href: '/blog', label: 'Блог' },
+                        { href: '/reviews', label: 'Відгуки', extra: avgRating ? `${avgRating} ★` : null },
+                        { href: '/contacts', label: 'Контакти' },
+                    ].map((l) => (
+                        <li key={l.href} className="border-t border-[#EEEEF2] first:border-t-0">
+                            <Link href={l.href} className="flex items-center min-h-12 px-3.5 py-3.5 no-underline text-ink hover:text-ink">
+                                <span className="flex-1 text-base font-medium">{l.label}</span>
+                                {l.extra && <span className="text-sm text-subtle mr-2">{l.extra}</span>}
+                                <span aria-hidden="true" className="text-[#A8A8B4] text-xl">›</span>
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            </nav>
         </main>
     );
 }

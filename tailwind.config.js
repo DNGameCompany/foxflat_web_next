@@ -55,7 +55,8 @@ module.exports = {
                 tabbar: '0 10px 30px rgba(34,34,46,0.14), 0 1px 3px rgba(34,34,46,0.08)',
             },
             maxWidth: {
-                container: '1200px',
+                // 1200px вмісту + 2×24px падінгу (у макетах content-box)
+                container: '1248px',
             },
             animation: {
                 pulsePromo: 'pulsePromo 2.5s infinite',
