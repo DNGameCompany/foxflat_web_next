@@ -326,7 +326,7 @@ export async function exportToPdf(checked: Checked) {
     setFont("normal");
     doc.setFontSize(6.5);
     doc.setTextColor(...DIMMER);
-    doc.text("foxflat.com.ua — Telegram-бот для пошуку квартир без посередників", MARGIN, y);
+    doc.text("foxflat.com.ua — моніторинг нових оголошень про оренду квартир", MARGIN, y);
     doc.text(`${dateStr}`, W - MARGIN, y, { align: "right" });
 
     // ── Вбудовуємо стан чеклиста в metadata (Keywords) ──
