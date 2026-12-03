@@ -6,7 +6,7 @@ export const revalidate = 86400; // 24год — контент статични
 
 export const metadata: Metadata = {
     title: "Чеклист огляду квартири перед орендою | FoxFlat",
-    description: "Інтерактивний чеклист з 38 пунктів для перевірки квартири перед підписанням договору. Документи, комунікації, техніка, безпека — відкрий на телефоні під час перегляду.",
+    description: "Інтерактивний чеклист з 39 пунктів для перевірки квартири перед підписанням договору. Документи, комунікації, техніка, безпека — відкрий на телефоні під час перегляду.",
     keywords: [
         "чеклист огляд квартири",
         "що перевірити при оренді квартири",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     alternates: { canonical: "https://foxflat.com.ua/tools/checklist" },
     openGraph: {
         title: "Чеклист огляду квартири перед орендою | FoxFlat",
-        description: "38 пунктів перевірки — відкрий на телефоні під час перегляду і не підпишеш поганий договір.",
+        description: "39 пунктів перевірки — відкрий на телефоні під час перегляду і не підпишеш поганий договір.",
         url: "https://foxflat.com.ua/tools/checklist",
         siteName: "FoxFlat",
         images: [{ url: "https://foxflat.com.ua/og-checklist.png", width: 1200, height: 630, alt: "Чеклист огляду квартири FoxFlat" }],
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     twitter: {
         card: "summary_large_image",
         title: "Чеклист огляду квартири | FoxFlat",
-        description: "38 пунктів перевірки перед підписанням договору оренди.",
+        description: "39 пунктів перевірки перед підписанням договору оренди.",
         images: ["https://foxflat.com.ua/og-checklist.png"],
     },
 };
@@ -45,15 +45,14 @@ const jsonLd = {
             "name": "Чеклист огляду квартири від FoxFlat",
             "applicationCategory": "UtilitiesApplication",
             "operatingSystem": "All",
-            "description": "Інтерактивний чеклист з 38 пунктів для перевірки квартири перед підписанням договору оренди.",
+            "description": "Інтерактивний чеклист з 39 пунктів для перевірки квартири перед підписанням договору оренди.",
             "offers": { "@type": "Offer", "price": "0", "priceCurrency": "UAH" },
         },
         {
             "@type": "BreadcrumbList",
             "itemListElement": [
-                { "@type": "ListItem", "position": 1, "name": "Головна",      "item": "https://foxflat.com.ua/" },
-                { "@type": "ListItem", "position": 2, "name": "Інструменти", "item": "https://foxflat.com.ua/tools" },
-                { "@type": "ListItem", "position": 3, "name": "Чеклист огляду квартири", "item": "https://foxflat.com.ua/tools/checklist" },
+                { "@type": "ListItem", "position": 1, "name": "Головна", "item": "https://foxflat.com.ua/" },
+                { "@type": "ListItem", "position": 2, "name": "Чеклист огляду квартири", "item": "https://foxflat.com.ua/tools/checklist" },
             ],
         },
         {
@@ -75,7 +74,7 @@ const jsonLd = {
 
 export default function ChecklistPage() {
     return (
-        <div className="relative min-h-screen w-full overflow-hidden bg-black text-white">
+        <div className="min-h-screen w-full flex flex-col bg-page-mobile md:bg-page text-ink">
             <script
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
