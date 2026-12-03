@@ -46,3 +46,6 @@ public/sitemap.xml
 
 # playwright screenshots
 .playwright-mcp/
+
+# Claude Code skills (local only)
+.claude/skills/
