@@ -1,4 +1,3 @@
-import React from 'react';
 // app/misto/[slug]/page.tsx
 
 import { notFound } from 'next/navigation';
@@ -6,6 +5,9 @@ import { Metadata } from 'next';
 import HeaderFoxFlat from '@/src/components/HeaderFoxFlat';
 import FooterFoxFlat from '@/src/components/FooterFoxFlat';
 import Link from 'next/link';
+import CityMap from './CityMap';
+import Breadcrumbs from '@/src/components/ui/Breadcrumbs';
+import { buttonClass } from '@/src/components/ui/Button';
 
 export const revalidate = 86400; // ISR — раз на добу
 
@@ -176,6 +178,48 @@ const cityContent: Record<string, CityContent> = {
     },
 };
 
+/** Райони з явною ціновою характеристикою в тексті-пораді міста (tip). */
+const districtTags: Record<string, Record<string, 'high' | 'low'>> = {
+    kyiv: { 'Шевченківський': 'high', 'Печерський': 'high', 'Дарницький': 'low', 'Деснянський': 'low' },
+    odesa: { 'Приморський': 'high', 'Малиновський': 'low', 'Суворовський': 'low' },
+    cherkasy: { 'Придніпровський': 'low', 'Новомикільський': 'low' },
+};
+
+/** "12 000–22 000 грн/міс" → [12000, 22000] */
+function parseRange(range: string): [number, number] {
+    const [a, b] = range.replace(/грн\/міс/, '').split('–').map((x) => Number(x.replace(/\D/g, '')));
+    return [a, b];
+}
+
+/** Спільна шкала для обох карток: верх 2-кімнатних, округлений до 10 000 вгору (мінімум 20 000). */
+function scaleMax(c: CityContent): number {
+    return Math.max(20000, Math.ceil(parseRange(c.price2br)[1] / 10000) * 10000);
+}
+
+const fmtUah = (n: number) => n.toLocaleString('uk-UA').replace(/ /g, ' ');
+
+function PriceCard({ label, range, scaleMax: max }: { label: string; range: string; scaleMax: number }) {
+    const [lo, hi] = parseRange(range);
+    return (
+        <div className="bg-surface border border-line rounded-card px-5 md:px-7 py-5 md:py-6 flex flex-col gap-3">
+            <span className="text-[15px] md:text-base text-muted">{label}</span>
+            <p className="m-0 flex items-baseline gap-2 flex-wrap">
+                <span className="text-2xl md:text-[32px] font-bold tracking-[-0.01em]">{range.replace(/\s*грн\/міс/, '')}</span>
+                <span className="text-base text-muted">грн/міс</span>
+            </p>
+            <div aria-hidden="true" className="flex flex-col gap-1.5 mt-1">
+                <div className="relative h-2 rounded-full bg-[#F3F0EE]">
+                    <span className="absolute inset-y-0 rounded-full bg-accent/80"
+                          style={{ left: `${(lo / max) * 100}%`, width: `${((hi - lo) / max) * 100}%` }} />
+                </div>
+                <div className="flex justify-between text-xs text-subtle">
+                    <span>0</span><span>{fmtUah(max / 2)}</span><span>{fmtUah(max)} грн</span>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 export async function generateStaticParams() {
     return Object.keys(cities).map((slug) => ({ slug }));
 }
@@ -259,8 +303,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
                 '@type': 'BreadcrumbList',
                 itemListElement: [
                     { '@type': 'ListItem', position: 1, name: 'Головна', item: 'https://foxflat.com.ua/' },
-                    { '@type': 'ListItem', position: 2, name: 'Міста', item: 'https://foxflat.com.ua/misto' },
-                    { '@type': 'ListItem', position: 3, name: city.name, item: `https://foxflat.com.ua/misto/${slug}` },
+                    { '@type': 'ListItem', position: 2, name: city.name, item: `https://foxflat.com.ua/misto/${slug}` },
                 ],
             },
         },
@@ -293,188 +336,149 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
         },
     ];
 
-    return (
-        <div className="bg-[#0f0f0f] text-white min-h-screen">
-            <HeaderFoxFlat />
+    const bot = `https://t.me/FoxFlat_bot?start=website_${slug}`;
+    const tags = districtTags[slug] ?? {};
 
+    return (
+        <div className="min-h-screen w-full flex flex-col bg-page-mobile md:bg-page text-ink">
             <script
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
             />
+            <main className="relative w-full text-ink">
+                <HeaderFoxFlat />
 
-            {/* Hero */}
-            <section className="relative pt-36 pb-20 px-6 text-center overflow-hidden">
-                <div
-                    className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] pointer-events-none"
-                    style={{ background: 'radial-gradient(ellipse, rgba(249,115,22,0.07) 0%, transparent 65%)' }}
-                />
-                <div className="relative max-w-3xl mx-auto">
-                    <p className="text-xs font-bold tracking-widest text-orange-500 uppercase mb-4"
-                       style={{ fontFamily: "'Unbounded', sans-serif" }}>
-                        {city.region}
-                    </p>
-                    <h1
-                        className="font-black leading-tight mb-5"
-                        style={{
-                            fontFamily: "'Unbounded', sans-serif",
-                            fontSize: 'clamp(26px, 4vw, 50px)',
-                            letterSpacing: '-1.5px',
-                        }}
-                    >
-                        Оренда квартир у {city.nameGen}
-                    </h1>
-                    <p className="text-white/40 text-base leading-relaxed max-w-lg mx-auto mb-10">
-                        FoxFlat стежить за популярними платформами і надсилає в Telegram нові оголошення
-                        про оренду у {city.nameGen} за твоїми фільтрами. Платформи перевіряються кожні 15 хвилин.
-                    </p>
-                    <a
-                        href={`https://t.me/FoxFlat_bot?start=website_${slug}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-3 bg-orange-500 hover:bg-transparent hover:text-orange-500 text-black font-bold border-2 border-orange-500 px-8 py-4 rounded-xl transition-all duration-200"
-                        style={{ fontFamily: "'Unbounded', sans-serif", fontSize: '12px' }}
-                    >
-                        Отримувати оголошення у {city.nameGen}
-                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                            <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                    </a>
-                    <p className="text-xs text-white/30 mt-5 max-w-sm mx-auto leading-relaxed">
-                        Це бот-сповіщувач, а не каталог: лише нові оголошення, без архіву й перегляду бази.
-                    </p>
-                </div>
-            </section>
-
-            {/* Переваги */}
-            <section className="px-6 pb-20 max-w-4xl mx-auto">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {[
-                        { num: '15 хв', label: 'Інтервал перевірки платформ' },
-                        { num: '0 грн', label: 'Безкоштовний старт' },
-                        { num: '24/7', label: 'Моніторинг оголошень' },
-                    ].map((s, i) => (
-                        <div key={i} className="flex flex-col items-center justify-center p-7 rounded-2xl border border-white/[0.07] bg-white/[0.02] text-center">
-                            <p
-                                className="font-black text-white mb-1"
-                                style={{ fontFamily: "'Unbounded', sans-serif", fontSize: '32px', letterSpacing: '-1px' }}
-                            >
-                                {s.num}
-                            </p>
-                            <p className="text-xs text-white/35">{s.label}</p>
-                        </div>
-                    ))}
-                </div>
-            </section>
-
-            {/* Як це працює */}
-            <section className="px-6 pb-20 max-w-3xl mx-auto">
-                <h2
-                    className="font-black text-white mb-8 text-center"
-                    style={{ fontFamily: "'Unbounded', sans-serif", fontSize: 'clamp(20px, 2.5vw, 30px)', letterSpacing: '-1px' }}
-                >
-                    Як працює FoxFlat у {city.nameGen}
-                </h2>
-                <div className="flex flex-col gap-4">
-                    {[
-                        { n: '01', t: 'Запусти бота', d: <span>Відкрий <a href={`https://t.me/FoxFlat_bot?start=website_${slug}`} target="_blank" rel="noopener noreferrer" className="text-orange-400 hover:text-orange-300 underline underline-offset-2">@FoxFlat_bot</a> у Telegram</span> },
-                        { n: '02', t: 'Налаштуй фільтри', d: `${city.name} підставиться автоматично, бо ти перейшов з цієї сторінки. Залишилось вказати ціну та кількість кімнат. Район і поверх доступні в Premium.` },
-                        { n: '03', t: 'Отримуй нові оголошення', d: `Бот перевіряє платформи кожні 15 хвилин і надсилає нові оголошення у ${city.nameGen}, що підходять під твої фільтри. Якщо нових немає, сповіщень не буде. Для зв'язку з автором переходиш за посиланням на сайт, де було опубліковано оголошення.` },
-                    ].map((step, i) => (
-                        <div key={i} className="flex gap-5 p-6 rounded-2xl border border-white/[0.07] bg-white/[0.02]">
-                            <span
-                                className="font-black text-orange-500/30 flex-shrink-0"
-                                style={{ fontFamily: "'Unbounded', sans-serif", fontSize: '28px' }}
-                            >
-                                {step.n}
-                            </span>
-                            <div>
-                                <p className="font-bold text-white mb-1" style={{ fontFamily: "'Unbounded', sans-serif", fontSize: '14px' }}>
-                                    {step.t}
+                <div className="max-w-container mx-auto px-4 md:px-6 pt-4 md:pt-7 pb-14 md:pb-[72px] flex flex-col gap-12 md:gap-16">
+                    {/* Hero */}
+                    <section className="flex flex-col gap-5">
+                        <Breadcrumbs items={[{ name: 'Головна', href: '/' }, { name: city.name }]} />
+                        <div className="grid grid-cols-1 gap-5 lg:gap-12 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start">
+                            <div className="min-w-0 flex flex-col gap-4 md:gap-5">
+                                <h1 className="m-0 break-words text-[30px] md:text-[48px] leading-[1.1] font-bold tracking-[-0.02em]">
+                                    Оренда квартир у {city.nameGen}
+                                </h1>
+                                <p className="m-0 text-base md:text-[19px] leading-[1.6] text-muted max-w-[640px]">
+                                    FoxFlat стежить за популярними платформами і надсилає в Telegram нові оголошення
+                                    про оренду у {city.nameGen} за твоїми фільтрами. Платформи перевіряються кожні 15 хвилин.
                                 </p>
-                                <p className="text-sm text-white/40">{step.d as React.ReactNode}</p>
+                                <ul className="m-0 p-0 list-none grid grid-cols-3 gap-2 md:gap-3 max-w-[560px] order-last lg:order-none">
+                                    {[
+                                        { num: '15 хв', label: 'Інтервал перевірки платформ' },
+                                        { num: '0 грн', label: 'Безкоштовний старт' },
+                                        { num: '24/7', label: 'Моніторинг оголошень' },
+                                    ].map((st) => (
+                                        <li key={st.num} className="bg-surface border border-line rounded-2xl px-3 md:px-4 py-3 md:py-4 flex flex-col gap-1">
+                                            <span className="text-xl md:text-2xl font-bold">{st.num}</span>
+                                            <span className="text-xs md:text-sm text-muted leading-snug">{st.label}</span>
+                                        </li>
+                                    ))}
+                                </ul>
                             </div>
-                        </div>
-                    ))}
-                </div>
-            </section>
 
-            {/* Ринок оренди + Райони */}
-            {content && (
-                <>
-                    {/* Ринок оренди */}
-                    <section className="px-6 pb-16 max-w-3xl mx-auto">
-                        <h2
-                            className="font-black text-white mb-6 text-center"
-                            style={{ fontFamily: "'Unbounded', sans-serif", fontSize: 'clamp(18px, 2.5vw, 26px)', letterSpacing: '-0.5px' }}
-                        >
-                            Ціни на оренду квартир у {city.nameGen}
-                        </h2>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-                            <div className="p-6 rounded-2xl border border-white/[0.07] bg-white/[0.02] text-center">
-                                <p className="text-xs font-bold tracking-widest text-orange-500/70 uppercase mb-2">1-кімнатна квартира</p>
-                                <p className="font-black text-white" style={{ fontFamily: "'Unbounded', sans-serif", fontSize: 'clamp(16px, 2vw, 20px)', letterSpacing: '-0.5px' }}>
-                                    {content.price1br}
-                                </p>
-                            </div>
-                            <div className="p-6 rounded-2xl border border-white/[0.07] bg-white/[0.02] text-center">
-                                <p className="text-xs font-bold tracking-widest text-orange-500/70 uppercase mb-2">2-кімнатна квартира</p>
-                                <p className="font-black text-white" style={{ fontFamily: "'Unbounded', sans-serif", fontSize: 'clamp(16px, 2vw, 20px)', letterSpacing: '-0.5px' }}>
-                                    {content.price2br}
+                            <div className="bg-surface border border-line rounded-[24px] shadow-card p-5 md:p-7 flex flex-col gap-4">
+                                <div className="-mx-2 md:-mx-3 -mt-1 rounded-2xl bg-page">
+                                    <CityMap slug={slug} name={city.name} />
+                                </div>
+                                {content && (
+                                    <p className="m-0 text-[15px] text-muted">
+                                        Типово для 1-кімнатних: <span className="font-medium text-ink whitespace-nowrap">{content.price1br}</span>
+                                    </p>
+                                )}
+                                <a href={bot} target="_blank" rel="noopener noreferrer"
+                                   className={buttonClass('primary', 'lg', 'w-full !h-auto min-h-14 py-3 !whitespace-normal leading-snug text-base md:text-[17px] gap-2 text-center')}>
+                                    Отримувати оголошення у {city.nameGen}
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                        <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                    </svg>
+                                </a>
+                                <p className="m-0 text-[13px] leading-[1.5] text-subtle text-center">
+                                    Це бот-сповіщувач, а не каталог: лише нові оголошення, без архіву й перегляду бази.
                                 </p>
                             </div>
                         </div>
-                        <p className="text-sm text-white/45 leading-relaxed text-center max-w-xl mx-auto">
-                            {content.tip}
-                        </p>
-                        <p className="text-xs text-white/25 text-center mt-4">
-                            Орієнтовні ціни за оголошеннями на платформах.
-                        </p>
                     </section>
 
-                    {/* Популярні райони */}
-                    <section className="px-6 pb-16 max-w-3xl mx-auto">
-                        <h2
-                            className="font-black text-white mb-6 text-center"
-                            style={{ fontFamily: "'Unbounded', sans-serif", fontSize: 'clamp(18px, 2.5vw, 26px)', letterSpacing: '-0.5px' }}
-                        >
-                            Популярні райони для оренди в {city.nameGen}
-                        </h2>
-                        <div className="flex flex-wrap gap-2 justify-center">
-                            {content.districts.map((d) => (
-                                <span
-                                    key={d}
-                                    className="text-sm text-white/60 border border-white/[0.08] bg-white/[0.03] px-4 py-2 rounded-xl"
-                                >
-                                    {d}
-                                </span>
+                    {content && (
+                        <>
+                            {/* Ціни */}
+                            <section className="flex flex-col gap-4 md:gap-5">
+                                <div className="flex flex-col gap-2.5 max-w-[820px]">
+                                    <h2 className="m-0 text-2xl md:text-[34px] leading-tight font-bold">Ціни на оренду квартир у {city.nameGen}</h2>
+                                    <p className="m-0 text-base md:text-[17px] leading-[1.65] text-muted">{content.tip}</p>
+                                </div>
+                                <div className="grid gap-3 md:gap-4 md:grid-cols-2">
+                                    <PriceCard label="1-кімнатна квартира" range={content.price1br} scaleMax={scaleMax(content)} />
+                                    <PriceCard label="2-кімнатна квартира" range={content.price2br} scaleMax={scaleMax(content)} />
+                                </div>
+                                <p className="m-0 text-sm text-subtle">Орієнтовні ціни за оголошеннями на платформах.</p>
+                            </section>
+
+                            {/* Райони */}
+                            <section className="flex flex-col gap-4 md:gap-5">
+                                <div className="flex flex-col gap-2">
+                                    <h2 className="m-0 text-2xl md:text-[34px] leading-tight font-bold">Популярні райони для оренди в {city.nameGen}</h2>
+                                    <div className="flex flex-wrap justify-between items-baseline gap-x-6 gap-y-1">
+                                        <p className="m-0 text-base md:text-[17px] text-muted">
+                                            Бот надсилає оголошення з усіх районів {city.nameGen}. Фільтр за районом доступний у Premium.
+                                        </p>
+                                        <Link href="/#price" className="text-base font-medium text-accent-text-2 hover:text-accent-text underline underline-offset-2">
+                                            Про Premium →
+                                        </Link>
+                                    </div>
+                                </div>
+                                <ul className="m-0 p-0 list-none grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3">
+                                    {content.districts.map((d) => {
+                                        const tag = tags[d];
+                                        return (
+                                            <li key={d} className="bg-surface border border-line rounded-2xl px-4 md:px-5 py-3.5 md:py-[18px] min-h-[64px] md:min-h-[86px] flex flex-col items-start gap-1.5">
+                                                <span className="text-[15px] md:text-[17px] font-medium">{d}</span>
+                                                {tag && (
+                                                    <span className={`text-xs font-medium rounded-full px-2 py-0.5 ${tag === 'high' ? 'bg-peach-tint text-accent-text' : 'bg-[#E6F4EC] text-[#1F7A4A]'}`}>
+                                                        {tag === 'high' ? 'Дорожче' : 'Доступніше'}
+                                                    </span>
+                                                )}
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </section>
+                        </>
+                    )}
+
+                    {/* Як це працює */}
+                    <section className="flex flex-col gap-4 md:gap-6">
+                        <h2 className="m-0 text-2xl md:text-[34px] leading-tight font-bold">Як працює FoxFlat у {city.nameGen}</h2>
+                        <ol className="m-0 p-0 list-none grid gap-3 md:gap-4 lg:grid-cols-3">
+                            {[
+                                { n: '01', t: 'Запусти бота', d: <>Відкрий <a href={bot} target="_blank" rel="noopener noreferrer" className="text-accent-text-2 hover:text-accent-text underline underline-offset-2">@FoxFlat_bot</a> у Telegram</> },
+                                { n: '02', t: 'Налаштуй фільтри', d: `${city.name} підставиться автоматично, бо ти перейшов з цієї сторінки. Залишилось вказати ціну та кількість кімнат. Район і поверх доступні в Premium.` },
+                                { n: '03', t: 'Отримуй нові оголошення', d: `Бот перевіряє платформи кожні 15 хвилин і надсилає нові оголошення у ${city.nameGen}, що підходять під твої фільтри. Якщо нових немає, сповіщень не буде. Для зв'язку з автором переходиш за посиланням на сайт, де було опубліковано оголошення.` },
+                            ].map((step) => (
+                                <li key={step.n} className="bg-surface border border-line rounded-card p-5 md:p-7 flex flex-col gap-2.5">
+                                    <span aria-hidden="true" className="w-10 h-10 rounded-full bg-peach-tint text-accent-text text-[15px] font-bold flex items-center justify-center mb-1">{step.n}</span>
+                                    <h3 className="m-0 text-lg md:text-xl font-bold">{step.t}</h3>
+                                    <p className="m-0 text-[15px] md:text-base leading-[1.6] text-muted">{step.d}</p>
+                                </li>
                             ))}
-                        </div>
-                        <p className="text-xs text-white/30 text-center mt-6 leading-relaxed">
-                            Бот надсилає оголошення з усіх районів {city.nameGen}. Фільтр за районом доступний у Premium.
-                        </p>
+                        </ol>
                     </section>
-                </>
-            )}
 
-            {/* Інші міста */}
-            <section className="px-6 pb-28 max-w-4xl mx-auto">
-                <p className="text-xs font-bold tracking-widest text-white/25 uppercase mb-5 text-center"
-                   style={{ fontFamily: "'Unbounded', sans-serif" }}>
-                    Інші міста
-                </p>
-                <div className="flex flex-wrap gap-2 justify-center">
-                    {otherCities.map(([slug, c]) => (
-                        <Link
-                            key={slug}
-                            href={`/misto/${slug}`}
-                            className="text-xs font-semibold text-white/40 hover:text-orange-400 border border-white/[0.07] hover:border-orange-500/30 px-4 py-2 rounded-xl transition-all duration-200"
-                        >
-                            {c.name}
-                        </Link>
-                    ))}
+                    {/* Інші міста */}
+                    <section className="flex flex-col gap-4">
+                        <h2 className="m-0 text-xl md:text-2xl font-bold">Інші міста</h2>
+                        <ul className="m-0 p-0 list-none flex flex-wrap gap-2">
+                            {otherCities.map(([s, c]) => (
+                                <li key={s}>
+                                    <Link href={`/misto/${s}`}
+                                          className="inline-flex items-center min-h-11 px-4 rounded-full bg-surface border border-line text-[15px] font-medium text-ink hover:border-accent hover:text-accent-text-2 transition-colors">
+                                        {c.name}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
                 </div>
-            </section>
-
+            </main>
             <FooterFoxFlat />
         </div>
     );
