@@ -58,10 +58,10 @@ async function getPosts(): Promise<Post[]> {
 export default async function BlogPage() {
     const posts = await getPosts();
     return (
-        <>
+        <div className="min-h-screen w-full flex flex-col bg-page-mobile md:bg-page text-ink">
             <HeaderFoxFlat />
             <BlogList posts={posts} />
             <FooterFoxFlat />
-        </>
+        </div>
     );
 }
