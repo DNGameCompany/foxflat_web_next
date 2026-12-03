@@ -1,8 +1,8 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import Image from 'next/image';
 import HeaderFoxFlat from '@/src/components/HeaderFoxFlat';
-import Image from "next/image";
+import { buttonClass } from '@/src/components/ui/Button';
 
 interface PageData {
     title: string;
@@ -18,34 +18,25 @@ interface ClientThankYouProps {
 
 export default function ClientThankYou({ pageData }: ClientThankYouProps) {
     return (
-        <main className="relative w-full overflow-hidden bg-black text-white flex items-center justify-center text-center px-6">
+        <main className="relative w-full flex-1 flex flex-col text-ink">
             <HeaderFoxFlat />
-            <motion.div
-                initial={{ opacity: 0, y: 50 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6 }}
-                className="bg-white/10 backdrop-blur-md p-10 rounded-2xl shadow-2xl max-w-md w-full z-10"
-            >
-                <Image
-                    src={pageData.imageSrc}
-                    alt={pageData.imageAlt}
-                    className="mx-auto w-24 h-24 mb-6"
-                    fill
-                    style={{ objectFit: "contain" }}
-                />
-                <h1 className="text-3xl font-bold text-orange-400 mb-4">
-                    ✅ {pageData.title}
-                </h1>
-                <p className="text-lg text-neutral-200 mb-6">
-                    {pageData.description}
-                </p>
-                <a
-                    href={pageData.telegramLink}
-                    className="inline-block bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 px-6 rounded-full transition duration-300"
-                >
-                    Повернутись до бота
-                </a>
-            </motion.div>
+            <div className="flex-1 flex items-center justify-center px-4 md:px-6 py-12 md:py-20">
+                <div className="bg-surface border border-line rounded-block shadow-card p-7 md:p-10 max-w-md w-full text-center flex flex-col items-center gap-4">
+                    <span className="relative w-20 h-20 rounded-full bg-peach-tint flex items-center justify-center">
+                        <Image src={pageData.imageSrc} alt={pageData.imageAlt} width={52} height={62} className="object-contain" />
+                        <span aria-hidden="true" className="absolute -right-1 -bottom-1 w-8 h-8 rounded-full bg-[#1F7A4A] border-[3px] border-white flex items-center justify-center">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                                <path d="M5 12.5l4.5 4.5L19 7.5" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                        </span>
+                    </span>
+                    <h1 className="m-0 text-[26px] md:text-[30px] font-bold leading-tight">{pageData.title}</h1>
+                    <p className="m-0 text-base md:text-lg leading-[1.6] text-muted">{pageData.description}</p>
+                    <a href={pageData.telegramLink} className={buttonClass('primary', 'lg', 'w-full mt-2')}>
+                        Повернутись до бота
+                    </a>
+                </div>
+            </div>
         </main>
     );
 }

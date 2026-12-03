@@ -129,7 +129,7 @@ export default async function HomePage() {
         : '4.9';
 
     return (
-        <div className="relative min-h-screen w-full overflow-hidden bg-[#0f0f0f] text-white">
+        <div className="min-h-screen w-full flex flex-col bg-page-mobile md:bg-page text-ink">
             <main>
                 <ClientHome blogPosts={blogPosts} initialReviews={reviews} />
 
@@ -175,7 +175,7 @@ export default async function HomePage() {
                                 '@type': 'Organization',
                                 name: 'FoxFlat',
                                 url: 'https://foxflat.com.ua/',
-                                logo: 'https://foxflat.com.ua/og-image.png',
+                                logo: 'https://foxflat.com.ua/images/logo.png',
                                 contactPoint: {
                                     '@type': 'ContactPoint',
                                     contactType: 'customer support',

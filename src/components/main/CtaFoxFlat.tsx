@@ -1,42 +1,47 @@
 "use client";
 
-import {event} from "@/lib/gtag";
+import Image from "next/image";
+import { event } from "@/lib/gtag";
+import { buttonClass } from "@/src/components/ui/Button";
 
 export default function CtaFoxFlat() {
     const handleBotClick = () => {
-        event({
-            action: "telegram_bot_click",
-            category: "engagement",
-            label: "CTA section bot link",
-        })
-    }
+        event({ action: "telegram_bot_click", category: "engagement", label: "CTA section bot link" });
+    };
 
     return (
-        <section
-            className="
-                relative isolate overflow-hidden
-                backdrop-blur-sm
-                py-24 sm:py-32
-                rounded-3xl mx-4 sm:mx-8 my-12
-                shadow-[inset_0_0_0_1px_rgba(255,122,0,0.2),0_0_30px_rgba(255,122,0,0.1)]
-                transition hover:shadow-[inset_0_0_0_1px_rgba(255,150,0,0.4),0_0_40px_rgba(255,150,0,0.15)]
-            "
-        >
-            <div className="mx-auto max-w-7xl px-6 lg:px-8 text-center">
-                <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                    Почни моніторинг квартир зараз
-                </h2>
-                <p className="mt-4 text-lg leading-8 text-gray-300 max-w-2xl mx-auto">
-                    FoxFlat надсилає актуальні оголошення про квартири в Києві, Львові, Одесі, Харкові та ще 18 містах України.
-                    Запусти Telegram-бота та отримуй найсвіжіші пропозиції щодня, швидко знаходь квартири та будь першим, хто дізнається про нові оголошення.
-                </p>
-                <div className="mt-8 flex justify-center">
+        <section className="max-w-container mx-auto px-4 md:px-6 pt-14 md:pt-[72px]">
+            <div className="relative overflow-hidden bg-ink rounded-[28px] md:rounded-block-lg px-6 py-10 md:p-14 min-h-[340px] flex items-center">
+                {/* Крапкова мапа України (#3A3A4E на #22222E), без градієнтів */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                    src="/images/cta-ua-dots.svg"
+                    alt=""
+                    aria-hidden="true"
+                    loading="lazy"
+                    className="absolute inset-0 w-full h-full object-cover object-right-bottom pointer-events-none"
+                />
+                {/* Великий лис, обрізаний нижнім краєм */}
+                <Image
+                    src="/images/foxflat-logo.png"
+                    alt=""
+                    aria-hidden="true"
+                    width={330}
+                    height={398}
+                    className="hidden md:block absolute right-6 lg:right-[70px] -bottom-[90px] w-[260px] lg:w-[330px] h-auto object-contain pointer-events-none"
+                />
+                <div className="relative flex flex-col gap-3.5 max-w-[600px]">
+                    <h2 className="m-0 text-[28px] md:text-4xl font-bold text-white leading-tight">Почни моніторинг квартир зараз</h2>
+                    <p className="m-0 text-base md:text-[17px] leading-[1.6] text-footer-text">
+                        FoxFlat надсилає актуальні оголошення про квартири в Києві, Львові, Одесі, Харкові та ще 18 містах України.
+                        Запусти Telegram-бота та отримуй найсвіжіші пропозиції щодня, швидко знаходь квартири та будь першим, хто дізнається про нові оголошення.
+                    </p>
                     <a
                         href="https://t.me/FoxFlat_bot?start=website"
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={handleBotClick}
-                        className="rounded-md bg-gradient-to-r from-orange-500 to-orange-400 px-6 py-3 text-base font-semibold text-black shadow-sm hover:from-orange-400 hover:to-orange-300 transition"
+                        className={buttonClass("primary", "lg", "self-start mt-1.5")}
                     >
                         Запустити бота
                     </a>

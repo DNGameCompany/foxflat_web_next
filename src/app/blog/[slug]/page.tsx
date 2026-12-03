@@ -8,6 +8,21 @@ import FooterFoxFlat from "@/src/components/FooterFoxFlat";
 
 export const revalidate = 3600;
 
+export type TocItem = { id: string; text: string };
+
+/** Додає id до <h2> у HTML статті й збирає з них зміст («У цій статті»). */
+function withHeadingIds(content: string): { html: string; toc: TocItem[] } {
+    const toc: TocItem[] = [];
+    const html = content.replace(/<h2(\s[^>]*)?>([\s\S]*?)<\/h2>/gi, (_m, attrs = "", inner: string) => {
+        const existing = /\sid=["']([^"']+)["']/i.exec(attrs)?.[1];
+        const id = existing ?? `section-${toc.length + 1}`;
+        const text = inner.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").trim();
+        if (text) toc.push({ id, text });
+        return existing ? `<h2${attrs}>${inner}</h2>` : `<h2${attrs} id="${id}">${inner}</h2>`;
+    });
+    return { html, toc };
+}
+
 export interface PostFull {
     slug: string;
     title: string;
@@ -73,37 +88,32 @@ export default async function BlogPostPage(
             '@type': 'Organization',
             name: 'FoxFlat',
             url: 'https://foxflat.com.ua',
-            logo: { '@type': 'ImageObject', url: 'https://foxflat.com.ua/og-image.png' },
+            logo: { '@type': 'ImageObject', url: 'https://foxflat.com.ua/images/logo.png', width: 544, height: 459 },
         },
         mainEntityOfPage: { '@type': 'WebPage', '@id': `https://foxflat.com.ua/blog/${post.slug}` },
         ...(post.cover_image ? { image: post.cover_image } : {}),
     };
 
+    const { html, toc } = withHeadingIds(post.content);
+
     return (
-        <>
+        <div className="min-h-screen w-full flex flex-col bg-page-mobile md:bg-page text-ink">
             <script
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
             />
             <HeaderFoxFlat />
-            <div className="min-h-screen bg-black text-white">
-                <div className="max-w-5xl mx-auto px-4 py-14">
-                    <div className="flex gap-12 items-start">
-
-                        {/* Основний контент */}
-                        <div className="flex-1 min-w-0">
-                            <BlogPost post={post} />
+            <main className="relative w-full text-ink">
+                <div className="max-w-container mx-auto px-4 md:px-6 pt-4 md:pt-7 pb-14 md:pb-[72px]">
+                    <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,760px)_300px] lg:justify-between lg:items-start">
+                        <BlogPost post={post} html={html} toc={toc} />
+                        <div className="hidden lg:block sticky top-24">
+                            <BlogSidebar currentSlug={slug} toc={toc} />
                         </div>
-
-                        {/* Сайдбар */}
-                        <div className="hidden lg:block sticky top-8">
-                            <BlogSidebar currentSlug={slug} />
-                        </div>
-
                     </div>
                 </div>
-            </div>
+            </main>
             <FooterFoxFlat />
-        </>
+        </div>
     );
 }

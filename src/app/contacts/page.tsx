@@ -10,18 +10,18 @@ interface PageData {
 }
 
 export const metadata = {
-    title: 'Контакти FoxFlat — Telegram, форма, підтримка',
+    title: 'Контакти FoxFlat — Telegram, підтримка',
     description:
-        'Зв’яжіться з командою FoxFlat через Telegram або форму зворотного зв’язку. Ми допоможемо з орендою квартир, відповіддю на запитання чи співпрацею.',
+        'Зв’яжіться з командою FoxFlat через Telegram. Ми допоможемо з орендою квартир, відповіддю на запитання чи співпрацею.',
     keywords: ['foxflat', 'контакти', 'telegram', 'оренда квартир', 'зв’язатися', 'підтримка'],
     robots: {
         index: true,
         follow: true,
     },
     openGraph: {
-        title: 'Контакти FoxFlat — Telegram, форма, підтримка',
+        title: 'Контакти FoxFlat — Telegram, підтримка',
         description:
-            'Напишіть нам у Telegram або скористайтесь формою для звʼязку. Підтримка FoxFlat завжди на зв’язку.',
+            'Напишіть нам у Telegram. Підтримка FoxFlat завжди на зв’язку.',
         url: 'https://foxflat.com.ua/contacts',
         siteName: 'FoxFlat',
         images: [
@@ -38,7 +38,7 @@ export const metadata = {
     twitter: {
         card: 'summary_large_image',
         title: 'Контакти FoxFlat',
-        description: 'Зв’яжіться з нами через Telegram або форму.',
+        description: 'Зв’яжіться з нами через Telegram.',
         images: ['/og-image.png'],
     },
     alternates: {
@@ -50,12 +50,12 @@ export default async function ContactsPage() {
     const pageData: PageData = {
         title: 'Контакти FoxFlat',
         description:
-            'Зв’яжіться з нашою командою для підтримки, запитів чи співпраці через Telegram або форму зворотного зв’язку.',
+            'Зв’яжіться з нашою командою для підтримки, запитів чи співпраці через Telegram.',
         telegramLink: 'https://t.me/FoxFlatSupport',
     };
 
     return (
-        <div className="relative min-h-screen w-full overflow-hidden bg-black text-white">
+        <div className="min-h-screen w-full flex flex-col bg-page-mobile md:bg-page text-ink">
             <ClientContacts pageData={pageData} />
             <FooterFoxFlat />
         </div>

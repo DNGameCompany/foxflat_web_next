@@ -82,7 +82,7 @@ export default async function RentalCalculatorPage() {
                 "@id": "https://foxflat.com.ua/#organization",
                 "name": "FoxFlat",
                 "url": "https://foxflat.com.ua/",
-                "logo": "https://foxflat.com.ua/logo.png",
+                "logo": "https://foxflat.com.ua/images/logo.png",
                 "sameAs": ["https://t.me/FoxFlat_bot"],
             },
             {
@@ -202,7 +202,7 @@ export default async function RentalCalculatorPage() {
     };
 
     return (
-        <div className="relative min-h-screen w-full overflow-hidden bg-black text-white">
+        <div className="min-h-screen w-full flex flex-col bg-page-mobile md:bg-page text-ink">
             <script
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdData) }}

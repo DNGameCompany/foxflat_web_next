@@ -1,137 +1,17 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
-import { motion, AnimatePresence, animate, useMotionValue } from "framer-motion";
-import {
-    Download,
-    FileText,
-    ClipboardCheck,
-    KeyRound,
-    Scale,
-    ChevronRight,
-    ChevronLeft,
-    Check,
-    Maximize2,
-    X,
-} from "lucide-react";
+import Link from "next/link";
 import HeaderFoxFlat from "@/src/components/HeaderFoxFlat";
+import Breadcrumbs from "@/src/components/ui/Breadcrumbs";
+import { buttonClass } from "@/src/components/ui/Button";
 import * as gTag from "@/lib/gtag";
 import { addDoc, collection, doc, increment, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-
-interface DocSection {
-    icon: React.ElementType;
-    title: string;
-    desc: string;
-    pages: string;
-}
-
-const DOC_SECTIONS: DocSection[] = [
-    {
-        icon: FileText,
-        title: "Договір найму",
-        desc: "14 розділів: предмет, строк, орендна плата, застава, комуналка, права й обов'язки сторін, розірвання, відповідальність.",
-        pages: "стор. 1–4",
-    },
-    {
-        icon: ClipboardCheck,
-        title: "Додаток 1 — Опис майна",
-        desc: "Стан стін, підлоги, сантехніки та техніки, перелік меблів і показники лічильників на момент передачі.",
-        pages: "стор. 5–6",
-    },
-    {
-        icon: KeyRound,
-        title: "Додаток 2 — Акт прийому-передачі",
-        desc: "Фіксує факт заселення, кількість переданих ключів і відсутність претензій з боку орендаря.",
-        pages: "стор. 7",
-    },
-    {
-        icon: KeyRound,
-        title: "Додаток 3 — Акт повернення",
-        desc: "Стан об'єкта при виїзді, доля забезпечувального платежу та наявність претензій сторін.",
-        pages: "стор. 8",
-    },
-    {
-        icon: Scale,
-        title: "Правова довідка",
-        desc: "Таблиця ключових статей ЦКУ (759–826), на які спирається кожен пункт договору — щоб не гуглити окремо.",
-        pages: "стор. 9",
-    },
-];
-
-const LEGAL_ARTICLES = [
-    { art: "Ст. 762 ЦКУ", note: "Орендну плату не можна підняти в односторонньому порядку" },
-    { art: "Ст. 764 ЦКУ", note: "Договір продовжується автоматично, якщо жодна зі сторін не заперечила" },
-    { art: "Ст. 776 ЦКУ", note: "Капітальний ремонт — обов'язок орендодавця, не орендаря" },
-    { art: "Ст. 777 ЦКУ", note: "Орендар має переважне право поновити договір на новий строк" },
-    { art: "Ст. 825 ЦКУ", note: "Підстави дострокового розірвання — окремо для орендаря і для орендодавця" },
-];
-
-const CHECKLIST: { text: string; href?: string }[] = [
-    {
-        text: "Право власності підтверджене документом — попросіть показати оригінал",
-        href: "/blog/yak-perevirty-vlasnyka-kvartyry-pered-orendoyu",
-    },
-    { text: "Об'єкт не в заставі, арешті чи під судовим спором (п. 1.3 договору)" },
-    { text: "Показники лічильників зафіксовані в Акті прийому-передачі до заселення" },
-    { text: "Умови повернення застави та строк виплати чітко прописані (п. 4.4)" },
-    {
-        text: "Зрозуміло, хто платить за ОСББ/ЖЕК і чи фіксована сума опалення",
-        href: "/blog/komunalni-plateji-pri-orendi-kvartiry-v-ukraini",
-    },
-    { text: "Строк попередження про виїзд чи розірвання влаштовує обидві сторони" },
-];
-
-const RELATED_ARTICLES = [
-    {
-        href: "/blog/dohovir-orendy-kvartyry-shcho-maye-buty",
-        title: "Договір оренди квартири: що обов'язково має бути",
-        desc: "Повний розбір пунктів договору та на що звернути увагу",
-    },
-    {
-        href: "/blog/depozyt-pry-orendi-kvartyry-yak-povernuty",
-        title: "Депозит при оренді квартири: навіщо потрібен і як повернути",
-        desc: "Детальніше про заставу з розділу 4 цього договору",
-    },
-    {
-        href: "/blog/yak-perevirty-vlasnyka-kvartyry-pered-orendoyu",
-        title: "Як перевірити власника квартири перед орендою",
-        desc: "Покроковий гайд перед підписанням, щоб уникнути шахраїв",
-    },
-    {
-        href: "/blog/komunalni-plateji-pri-orendi-kvartiry-v-ukraini",
-        title: "Комунальні платежі при оренді квартири: хто платить і скільки",
-        desc: "Детальніше про розділ 5 договору — хто за що відповідає",
-    },
-];
-
-const faqs = [
-    {
-        q: "Чи потрібно нотаріально засвідчувати договір оренди квартири?",
-        a: "Ні, за законодавством України нотаріальне посвідчення договору найму житла між фізичними особами не є обов'язковим. Сторони можуть зробити це додатково за власним бажанням, але для чинності договору достатньо підписів обох сторін.",
-    },
-    {
-        q: "Скільки примірників договору потрібно підписати?",
-        a: "Два — по одному для кожної сторони. Обидва мають однакову юридичну силу (п. 13.2 шаблону).",
-    },
-    {
-        q: "Чи може орендодавець підняти орендну плату посеред строку дії договору?",
-        a: "Ні. Стаття 762 ЦКУ забороняє одностороннє підвищення орендної плати. Зміна можлива лише за письмовою згодою обох сторін і не частіше одного разу на рік (п. 3.4 шаблону).",
-    },
-    {
-        q: "Що робити, якщо орендодавець відмовляється повертати заставу?",
-        a: "Пункт 4.5 шаблону передбачає право орендаря вимагати повернення застави у подвійному розмірі, якщо кошти утримуються без обґрунтованих підстав. Якщо сторони не домовляються, питання вирішується в суді.",
-    },
-    {
-        q: "Чи є цей шаблон готовим юридично чинним документом?",
-        a: "Це зразок із посиланнями на статті Цивільного кодексу України. Він стає чинним договором лише після того, як сторони заповнять усі реквізити, узгодять умови та власноручно підпишуть кожен примірник.",
-    },
-    {
-        q: "Що робити, якщо в оголошенні одна ціна, а орендодавець хоче змінити умови на місці?",
-        a: "Усі умови — ціну, заставу, комісію, строк — фіксуйте письмово в договорі до передачі грошей. Усне «домовились на словах» неможливо довести в разі спору, тоді як підписаний договір має юридичну силу.",
-    },
-];
+import ContractPreview from "./ContractPreview";
+import { AfterDownloadModal, DownloadWaitModal, type ContractFormat } from "./ContractModals";
+import { CHECKLIST, DOC_SECTIONS, LEGAL_ARTICLES, QUICK_JUMP, RELATED_ARTICLES, faqs } from "./contractData";
 
 // ─────────────────────────────────────────────────────────────
 // Логування завантажень договору у Firestore
@@ -153,1071 +33,435 @@ async function logContractDownload() {
     }
 }
 
-function FaqItem({ item, index }: { item: (typeof faqs)[0]; index: number }) {
-    const [open, setOpen] = useState(false);
-
-    const handleToggle = () => {
-        const next = !open;
-        setOpen(next);
-        if (next) {
-            gTag.event({ action: "faq_open", category: "contract_page", label: item.q });
-        }
-    };
-
-    return (
-        <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.4, delay: index * 0.05 }}
-            className={`border rounded-xl overflow-hidden transition-colors duration-200 ${
-                open
-                    ? "border-orange-500/30 bg-orange-500/[0.04]"
-                    : "border-white/[0.06] bg-white/[0.02] hover:border-white/10"
-            }`}
-        >
-            <button
-                onClick={handleToggle}
-                className="w-full flex items-center justify-between gap-4 px-6 py-5 text-left"
-                aria-expanded={open}
-            >
-                <h3
-                    className={`text-sm font-semibold leading-snug transition-colors ${
-                        open ? "text-orange-400" : "text-white"
-                    }`}
-                    style={{ fontFamily: "'Unbounded', sans-serif", fontSize: "13px" }}
-                >
-                    {item.q}
-                </h3>
-                <span
-                    className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-300 ${
-                        open ? "bg-orange-500 text-black rotate-45" : "bg-white/[0.06] text-white/40"
-                    }`}
-                >
-                    +
-                </span>
-            </button>
-            <div
-                className={`transition-all duration-300 ease-in-out overflow-hidden ${
-                    open ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0 pointer-events-none"
-                }`}
-            >
-                <p className="px-6 pb-5 text-xs sm:text-sm text-white/50 leading-relaxed">{item.a}</p>
-            </div>
-        </motion.div>
-    );
-}
-
-function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-    return (
-        <div className={`rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 ${className}`}>
-            {children}
-        </div>
-    );
-}
-
-function SectionLabel({ children }: { children: React.ReactNode }) {
-    return <p className="text-xs font-bold tracking-wider text-white/30 uppercase mb-3">{children}</p>;
-}
-
-const TOTAL_PAGES = 9;
-const PAGE_IMAGE = (n: number) => `/images/dogovir-preview/page-${n}.webp`;
-
-const QUICK_JUMP = [
-    { label: "Договір", page: 1, from: 1, to: 4 },
-    { label: "Опис майна", page: 5, from: 5, to: 6 },
-    { label: "Акт передачі", page: 7, from: 7, to: 7 },
-    { label: "Акт повернення", page: 8, from: 8, to: 8 },
-    { label: "Довідка ЦКУ", page: 9, from: 9, to: 9 },
+const FORMAT_OPTIONS: { value: ContractFormat; label: string; hint: string }[] = [
+    { value: "pdf", label: "PDF", hint: "для друку" },
+    { value: "docx", label: "Word", hint: "можна редагувати" },
 ];
 
-function useSwipe({
-                      onSwipeLeft,
-                      onSwipeRight,
-                      enabled = true,
-                      threshold = 45,
-                  }: {
-    onSwipeLeft: () => void;
-    onSwipeRight: () => void;
-    enabled?: boolean;
-    threshold?: number;
-}) {
-    const startRef = useRef<{ x: number; y: number } | null>(null);
-    const movedRef = useRef(false);
+const FILE_NAME: Record<ContractFormat, string> = {
+    pdf: "dogovir-najmu-zhytla.pdf",
+    docx: "dogovir-najmu-zhytla.docx",
+};
 
-    const onTouchStart = useCallback(
-        (e: React.TouchEvent) => {
-            if (!enabled || e.touches.length !== 1) {
-                startRef.current = null;
-                return;
-            }
-            startRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-            movedRef.current = false;
-        },
-        [enabled]
-    );
+// Ліміт завантажень: не більше 5 за годину (зберігається в браузері)
+const LIMIT_KEY = "foxflat-contract-downloads";
+const LIMIT_MAX = 5;
+const LIMIT_WINDOW_MS = 60 * 60 * 1000;
 
-    const onTouchMove = useCallback((e: React.TouchEvent) => {
-        if (!startRef.current || e.touches.length !== 1) return;
-        const dx = e.touches[0].clientX - startRef.current.x;
-        const dy = e.touches[0].clientY - startRef.current.y;
-        if (Math.abs(dx) > 8 || Math.abs(dy) > 8) movedRef.current = true;
-    }, []);
-
-    const onTouchEnd = useCallback(
-        (e: React.TouchEvent) => {
-            if (!startRef.current) return;
-            const dx = e.changedTouches[0].clientX - startRef.current.x;
-            const dy = e.changedTouches[0].clientY - startRef.current.y;
-            startRef.current = null;
-            if (Math.abs(dx) > threshold && Math.abs(dx) > Math.abs(dy) * 1.4) {
-                if (dx < 0) onSwipeLeft();
-                else onSwipeRight();
-            }
-        },
-        [onSwipeLeft, onSwipeRight, threshold]
-    );
-
-    const wasDragged = useCallback(() => movedRef.current, []);
-
-    return { onTouchStart, onTouchMove, onTouchEnd, wasDragged };
+function readRecentDownloads(): number[] {
+    try {
+        const raw = JSON.parse(localStorage.getItem(LIMIT_KEY) ?? "[]");
+        const now = Date.now();
+        return Array.isArray(raw) ? raw.filter((t): t is number => typeof t === "number" && now - t < LIMIT_WINDOW_MS) : [];
+    } catch {
+        return [];
+    }
 }
 
-function ZoomableLightboxImage({
-                                   src,
-                                   alt,
-                                   onSwipe,
-                               }: {
-    src: string;
-    alt: string;
-    onSwipe: (dir: 1 | -1) => void;
-}) {
-    const scale = useMotionValue(1);
-    const x = useMotionValue(0);
-    const y = useMotionValue(0);
-    const containerRef = useRef<HTMLDivElement>(null);
-
-    const pinchState = useRef<{ initialDistance: number; initialScale: number } | null>(null);
-    const panState = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(
-        null
-    );
-    const swipeState = useRef<{ x: number; y: number } | null>(null);
-    const lastTapRef = useRef(0);
-
-    useEffect(() => {
-        scale.set(1);
-        x.set(0);
-        y.set(0);
-    }, [src, scale, x, y]);
-
-    const clamp = (val: number, min: number, max: number) => Math.min(Math.max(val, min), max);
-
-    const getBounds = (currentScale: number) => {
-        const container = containerRef.current;
-        if (!container) return { maxX: 0, maxY: 0 };
-        const rect = container.getBoundingClientRect();
-        return {
-            maxX: Math.max(0, (rect.width * (currentScale - 1)) / 2),
-            maxY: Math.max(0, (rect.height * (currentScale - 1)) / 2),
-        };
-    };
-
-    const distanceBetween = (t1: React.Touch, t2: React.Touch) =>
-        Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-
-    const animateTo = (s: number, tx: number, ty: number) => {
-        animate(scale, s, { type: "spring", stiffness: 300, damping: 30 });
-        animate(x, tx, { type: "spring", stiffness: 300, damping: 30 });
-        animate(y, ty, { type: "spring", stiffness: 300, damping: 30 });
-    };
-
-    const toggleZoom = () => {
-        const targetScale = scale.get() > 1.05 ? 1 : 2.4;
-        animateTo(targetScale, 0, 0);
-    };
-
-    const handleTouchStart = (e: React.TouchEvent) => {
-        if (e.touches.length === 2) {
-            pinchState.current = {
-                initialDistance: distanceBetween(e.touches[0], e.touches[1]),
-                initialScale: scale.get(),
-            };
-            panState.current = null;
-            swipeState.current = null;
-            return;
-        }
-
-        if (e.touches.length === 1) {
-            const now = Date.now();
-            if (now - lastTapRef.current < 280) {
-                lastTapRef.current = 0;
-                toggleZoom();
-                return;
-            }
-            lastTapRef.current = now;
-
-            if (scale.get() > 1.05) {
-                panState.current = {
-                    startX: e.touches[0].clientX,
-                    startY: e.touches[0].clientY,
-                    originX: x.get(),
-                    originY: y.get(),
-                };
-                swipeState.current = null;
-            } else {
-                swipeState.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-                panState.current = null;
-            }
-        }
-    };
-
-    const handleTouchMove = (e: React.TouchEvent) => {
-        if (e.touches.length === 2 && pinchState.current) {
-            e.preventDefault();
-            const dist = distanceBetween(e.touches[0], e.touches[1]);
-            const ratio = dist / pinchState.current.initialDistance;
-            const newScale = clamp(pinchState.current.initialScale * ratio, 1, 4);
-            scale.set(newScale);
-            const { maxX, maxY } = getBounds(newScale);
-            x.set(clamp(x.get(), -maxX, maxX));
-            y.set(clamp(y.get(), -maxY, maxY));
-            return;
-        }
-
-        if (e.touches.length === 1 && panState.current) {
-            e.preventDefault();
-            const dx = e.touches[0].clientX - panState.current.startX;
-            const dy = e.touches[0].clientY - panState.current.startY;
-            const { maxX, maxY } = getBounds(scale.get());
-            x.set(clamp(panState.current.originX + dx, -maxX, maxX));
-            y.set(clamp(panState.current.originY + dy, -maxY, maxY));
-        }
-    };
-
-    const handleTouchEnd = (e: React.TouchEvent) => {
-        pinchState.current = null;
-        panState.current = null;
-
-        if (scale.get() < 1) {
-            animateTo(1, 0, 0);
-        }
-
-        if (swipeState.current && e.changedTouches.length === 1 && scale.get() <= 1.05) {
-            const dx = e.changedTouches[0].clientX - swipeState.current.x;
-            const dy = e.changedTouches[0].clientY - swipeState.current.y;
-            if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-                onSwipe(dx < 0 ? 1 : -1);
-            }
-        }
-        swipeState.current = null;
-    };
-
-    return (
-        <div
-            ref={containerRef}
-            className="relative w-full h-full flex items-center justify-center touch-none select-none"
-            onClick={(e) => e.stopPropagation()}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-        >
-            <motion.img
-                src={src}
-                alt={alt}
-                style={{ scale, x, y }}
-                className="max-h-[88vh] sm:max-h-[92vh] max-w-[94vw] sm:max-w-[92vw] w-auto h-auto rounded-lg shadow-2xl cursor-default select-none"
-                draggable={false}
-                onDoubleClick={(e) => {
-                    e.stopPropagation();
-                    toggleZoom();
-                }}
-            />
-        </div>
-    );
+/** Час (мс), коли звільниться наступне завантаження, або null, якщо ліміт не вичерпано. */
+function limitResetAt(list = readRecentDownloads()): number | null {
+    return list.length >= LIMIT_MAX ? Math.min(...list) + LIMIT_WINDOW_MS : null;
 }
 
-function LightboxModal({
-                           index,
-                           total,
-                           onClose,
-                           onPrev,
-                           onNext,
-                       }: {
-    index: number;
-    total: number;
-    onClose: () => void;
-    onPrev: () => void;
-    onNext: () => void;
-}) {
-    return (
-        <div
-            className="fixed inset-0 z-[100] bg-black/92 backdrop-blur-sm flex items-center justify-center p-2 sm:p-8"
-            onClick={onClose}
-        >
-            <button
-                onClick={onClose}
-                aria-label="Закрити"
-                className="absolute top-4 right-4 sm:top-6 sm:right-6 z-10 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-white flex items-center justify-center transition-colors"
-            >
-                <X className="w-5 h-5" strokeWidth={2.5} />
-            </button>
-
-            <span className="absolute top-5 left-1/2 -translate-x-1/2 z-10 text-xs font-bold text-white/60">
-                Сторінка {index + 1} з {total}
-            </span>
-
-            <button
-                onClick={(e) => {
-                    e.stopPropagation();
-                    onPrev();
-                }}
-                aria-label="Попередня сторінка"
-                className="hidden sm:flex absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-white items-center justify-center transition-colors"
-            >
-                <ChevronLeft className="w-5 h-5" strokeWidth={2.5} />
-            </button>
-
-            <ZoomableLightboxImage
-                key={index}
-                src={PAGE_IMAGE(index + 1)}
-                alt={`Договір найму житла — сторінка ${index + 1} з ${total}, збільшено`}
-                onSwipe={(dir) => (dir === 1 ? onNext() : onPrev())}
-            />
-
-            <button
-                onClick={(e) => {
-                    e.stopPropagation();
-                    onNext();
-                }}
-                aria-label="Наступна сторінка"
-                className="hidden sm:flex absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-white items-center justify-center transition-colors"
-            >
-                <ChevronRight className="w-5 h-5" strokeWidth={2.5} />
-            </button>
-
-            <span className="sm:hidden absolute bottom-5 left-1/2 -translate-x-1/2 z-10 text-[11px] font-bold text-white/40 pointer-events-none text-center px-6">
-                Гортайте пальцем · Двічі торкніться, щоб наблизити
-            </span>
-        </div>
-    );
+function rememberDownload(): number | null {
+    const list = [...readRecentDownloads(), Date.now()];
+    try { localStorage.setItem(LIMIT_KEY, JSON.stringify(list)); } catch {}
+    return limitResetAt(list);
 }
 
-function DocumentPreview({
-                             onDownload,
-                             downloading,
-                         }: {
-    onDownload: () => void;
-    downloading: boolean;
-}) {
-    const [index, setIndex] = useState(0);
-    const [direction, setDirection] = useState(1);
-    const [lightboxOpen, setLightboxOpen] = useState(false);
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => setMounted(true), []);
-
-    useEffect(() => {
-        if (!lightboxOpen) return;
-        document.body.style.overflow = "hidden";
-        document.body.style.touchAction = "none";
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") setLightboxOpen(false);
-            if (e.key === "ArrowLeft") prev();
-            if (e.key === "ArrowRight") next();
-        };
-        window.addEventListener("keydown", onKey);
-        return () => {
-            document.body.style.overflow = "";
-            document.body.style.touchAction = "";
-            window.removeEventListener("keydown", onKey);
-        };
-    }, [lightboxOpen, index]);
-
-    const goTo = (i: number, label?: string) => {
-        const clamped = (i + TOTAL_PAGES) % TOTAL_PAGES;
-        setDirection(clamped > index ? 1 : -1);
-        setIndex(clamped);
-        gTag.event({
-            action: "preview_page_view",
-            category: "contract_page",
-            label: label ?? `page_${clamped + 1}`,
-        });
-    };
-    const prev = () => goTo(index - 1);
-    const next = () => goTo(index + 1);
-
-    const swipe = useSwipe({
-        onSwipeLeft: next,
-        onSwipeRight: prev,
-        enabled: !lightboxOpen,
-    });
-
-    const openLightbox = () => {
-        if (swipe.wasDragged()) return;
-        setLightboxOpen(true);
-        gTag.event({
-            action: "preview_zoom_open",
-            category: "contract_page",
-            label: `page_${index + 1}`,
-        });
-    };
-
-    return (
-        <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-2.5 sm:p-3">
-            <div className="flex gap-1.5 overflow-x-auto pb-0.5 mb-3">
-                {QUICK_JUMP.map((q) => {
-                    const isActive = index + 1 >= q.from && index + 1 <= q.to;
-                    return (
-                        <button
-                            key={q.page}
-                            onClick={() => goTo(q.page - 1, q.label)}
-                            className={`flex-shrink-0 text-xs font-bold py-2 px-3 rounded-lg border transition-all duration-150 ${
-                                isActive
-                                    ? "bg-orange-500/15 border-orange-500/40 text-orange-400"
-                                    : "border-white/[0.07] text-white/40 hover:text-white/60"
-                            }`}
-                        >
-                            {q.label}
-                        </button>
-                    );
-                })}
-            </div>
-
-            <div className="relative">
-                <div
-                    className="relative rounded-xl overflow-hidden bg-[#f7f4ee] shadow-[0_20px_50px_-15px_rgba(0,0,0,0.6)] aspect-[1/1.414] touch-pan-y"
-                    onTouchStart={swipe.onTouchStart}
-                    onTouchMove={swipe.onTouchMove}
-                    onTouchEnd={swipe.onTouchEnd}
-                >
-                    <AnimatePresence initial={false} custom={direction}>
-                        <motion.img
-                            key={index}
-                            src={PAGE_IMAGE(index + 1)}
-                            alt={`Договір найму житла — сторінка ${index + 1} з ${TOTAL_PAGES}`}
-                            custom={direction}
-                            initial={{ opacity: 0, x: 40 * direction }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: -40 * direction }}
-                            transition={{ duration: 0.25, ease: "easeInOut" }}
-                            onClick={openLightbox}
-                            className="absolute inset-0 w-full h-full object-contain cursor-zoom-in"
-                            loading="lazy"
-                            draggable={false}
-                        />
-                    </AnimatePresence>
-
-                    <span className="absolute top-3 right-3 z-10 text-[10px] font-bold text-black/50 bg-white/80 backdrop-blur px-2 py-1 rounded-full pointer-events-none">
-                        {index + 1} / {TOTAL_PAGES}
-                    </span>
-                    <span className="hidden sm:flex absolute bottom-3 right-3 z-10 items-center gap-1 text-[10px] font-bold text-black/50 bg-white/80 backdrop-blur px-2 py-1 rounded-full pointer-events-none">
-                        <Maximize2 className="w-3 h-3" strokeWidth={2.5} />
-                        Наблизити
-                    </span>
-                    <span className="sm:hidden absolute bottom-3 left-3 z-10 text-[10px] font-bold text-black/50 bg-white/80 backdrop-blur px-2 py-1 rounded-full pointer-events-none">
-                        Гортай ⇆
-                    </span>
-                </div>
-
-                <button
-                    onClick={prev}
-                    aria-label="Попередня сторінка"
-                    className="absolute left-1.5 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-black/60 backdrop-blur border border-white/10 text-white/70 flex items-center justify-center hover:bg-black/80 hover:text-white transition-all"
-                >
-                    <ChevronLeft className="w-4 h-4" strokeWidth={2.5} />
-                </button>
-                <button
-                    onClick={next}
-                    aria-label="Наступна сторінка"
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-black/60 backdrop-blur border border-white/10 text-white/70 flex items-center justify-center hover:bg-black/80 hover:text-white transition-all"
-                >
-                    <ChevronRight className="w-4 h-4" strokeWidth={2.5} />
-                </button>
-            </div>
-
-            <div className="flex items-center justify-center gap-1.5 mt-3">
-                {Array.from({ length: TOTAL_PAGES }, (_, i) => (
-                    <button
-                        key={i}
-                        onClick={() => goTo(i)}
-                        aria-label={`Сторінка ${i + 1}`}
-                        className={`h-1.5 rounded-full transition-all duration-200 ${
-                            i === index ? "w-5 bg-orange-500" : "w-1.5 bg-white/15 hover:bg-white/30"
-                        }`}
-                    />
-                ))}
-            </div>
-
-            {/* Кнопка завантаження під прев'ю */}
-            <div className="mt-3">
-                <button
-                    type="button"
-                    onClick={onDownload}
-                    disabled={downloading}
-                    className="flex items-center justify-center gap-2 py-3 px-3 rounded-xl border-2 border-orange-500/40 text-orange-400 hover:bg-orange-500/10 transition-all text-xs font-bold w-full disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                    <Download className="w-3.5 h-3.5 flex-shrink-0" strokeWidth={2.5} />
-                    <span>{downloading ? "Завантаження…" : "Завантажити PDF"}</span>
-                </button>
-            </div>
-
-            {mounted &&
-                lightboxOpen &&
-                createPortal(
-                    <LightboxModal
-                        index={index}
-                        total={TOTAL_PAGES}
-                        onClose={() => setLightboxOpen(false)}
-                        onPrev={prev}
-                        onNext={next}
-                    />,
-                    document.body
-                )}
-        </div>
-    );
-}
-
+// Пауза перед завантаженням — місце під рекламу у вікні очікування
 const DOWNLOAD_WAIT_SECONDS = 10;
 
+function FaqItem({ item }: { item: (typeof faqs)[0] }) {
+    const [open, setOpen] = useState(false);
+    const uid = useId();
+
+    const toggle = () => {
+        const next = !open;
+        setOpen(next);
+        if (next) gTag.event({ action: "faq_open", category: "contract_page", label: item.q });
+    };
+
+    return (
+        <div className="bg-surface border border-line rounded-2xl">
+            <h3 className="m-0">
+                <button type="button" onClick={toggle} aria-expanded={open} aria-controls={`${uid}-a`}
+                        className="w-full min-h-[58px] px-5 py-3.5 flex justify-between items-center gap-4 text-left text-base md:text-[17px] font-medium text-ink rounded-2xl">
+                    <span>{item.q}</span>
+                    <span aria-hidden="true" className="text-[22px] text-subtle shrink-0">{open ? "−" : "+"}</span>
+                </button>
+            </h3>
+            {/* Відповідь завжди в DOM — текст FAQPage з JSON-LD */}
+            <div id={`${uid}-a`} hidden={!open} className="px-5 pb-[18px] text-base leading-[1.6] text-muted">
+                <p className="m-0">{item.a}</p>
+            </div>
+        </div>
+    );
+}
+
+const IconDownload = () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+    </svg>
+);
+const IconCheck = () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F7A4A" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 mt-0.5">
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+);
+
 export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
-    const [downloading, setDownloading] = useState(false);
+    const [pageIndex, setPageIndex] = useState(0);
+    const [downloading, setDownloading] = useState<ContractFormat | null>(null);
+    const [lastFormat, setLastFormat] = useState<ContractFormat>("pdf");
+    // формат, обраний плашками в блоці завантаження (за замовчуванням PDF)
+    const [format, setFormat] = useState<ContractFormat>("pdf");
     const [showDownloadModal, setShowDownloadModal] = useState(false);
     const [showThanksModal, setShowThanksModal] = useState(false);
     const [secondsLeft, setSecondsLeft] = useState(DOWNLOAD_WAIT_SECONDS);
     const [showManualFallback, setShowManualFallback] = useState(false);
     const [mounted, setMounted] = useState(false);
 
-    useEffect(() => setMounted(true), []);
+    // коли ліміт вичерпано — момент, коли знову можна завантажити
+    const [limitUntil, setLimitUntil] = useState<number | null>(null);
+    const [now, setNow] = useState(() => Date.now());
 
-    // Відлік під час завантаження + поява ручного фолбеку, якщо файл сам не завантажився
+    useEffect(() => {
+        setMounted(true);
+        setLimitUntil(limitResetAt());
+    }, []);
+
+    // оновлюємо хвилини до зняття ліміту
+    useEffect(() => {
+        if (!limitUntil) return;
+        const t = setInterval(() => {
+            setNow(Date.now());
+            if (Date.now() >= limitUntil) setLimitUntil(limitResetAt());
+        }, 30_000);
+        return () => clearInterval(t);
+    }, [limitUntil]);
+
+    const limited = limitUntil !== null && now < limitUntil;
+    const minutesLeft = limitUntil ? Math.max(1, Math.ceil((limitUntil - now) / 60_000)) : 0;
+
+    /** Перевіряє ліміт і, якщо можна, рахує завантаження. */
+    const takeDownloadSlot = (): boolean => {
+        const reset = limitResetAt();
+        if (reset) {
+            setNow(Date.now());
+            setLimitUntil(reset);
+            gTag.event({ action: "contract_download_limit", category: "contract_page", label: "blocked" });
+            return false;
+        }
+        setNow(Date.now());
+        setLimitUntil(rememberDownload());
+        return true;
+    };
+
+    const urlFor = (format: ContractFormat) => (format === "docx" ? `${pdfUrl}?format=docx` : pdfUrl);
+
+    // Відлік під час очікування + поява ручного фолбеку, якщо файл сам не завантажився
     useEffect(() => {
         if (!showDownloadModal) return;
-
         setSecondsLeft(DOWNLOAD_WAIT_SECONDS);
         setShowManualFallback(false);
-
-        const tick = setInterval(() => {
-            setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
-        }, 1000);
-
-        const fallbackTimer = setTimeout(() => {
-            setShowManualFallback(true);
-        }, DOWNLOAD_WAIT_SECONDS * 1000);
-
-        return () => {
-            clearInterval(tick);
-            clearTimeout(fallbackTimer);
-        };
+        const tick = setInterval(() => setSecondsLeft((s) => (s > 0 ? s - 1 : 0)), 1000);
+        const fallbackTimer = setTimeout(() => setShowManualFallback(true), DOWNLOAD_WAIT_SECONDS * 1000);
+        return () => { clearInterval(tick); clearTimeout(fallbackTimer); };
     }, [showDownloadModal]);
 
-    const handleManualDownloadClick = async () => {
+    const saveBlob = (blob: Blob, format: ContractFormat) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = FILE_NAME[format];
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    };
+
+    const trackDownload = (format: ContractFormat, label: string) => {
+        logContractDownload();
+        gTag.event({
+            action: "download_contract_template",
+            category: "contract_page",
+            label: format === "docx" ? `Word ${label}` : `PDF template ${label}`,
+        });
+    };
+
+    /** Завантаження без очікування — «Натисніть сюди» і «Завантажити ще раз». */
+    const downloadNow = async (format: ContractFormat, label: string) => {
         try {
-            const res = await fetch(pdfUrl, { credentials: "same-origin" });
+            const res = await fetch(urlFor(format), { credentials: "same-origin" });
             if (!res.ok) throw new Error("Download failed");
-
-            const blob = await res.blob();
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = "dogovir-najmu-zhytla.pdf";
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
-
-            logContractDownload();
-            gTag.event({
-                action: "download_contract_template",
-                category: "contract_page",
-                label: "PDF template manual fallback click",
-            });
+            saveBlob(await res.blob(), format);
+            trackDownload(format, label);
         } catch {
-            window.open(pdfUrl, "_blank", "noopener,noreferrer");
-            logContractDownload();
-            gTag.event({
-                action: "download_contract_template",
-                category: "contract_page",
-                label: "PDF template manual fallback window.open",
-            });
-        } finally {
-            setShowDownloadModal(false);
-            setDownloading(false);
-            setShowThanksModal(true);
+            window.open(urlFor(format), "_blank", "noopener,noreferrer");
+            trackDownload(format, `${label} window.open`);
         }
     };
 
-    const handleDownload = async () => {
+    const handleManualDownloadClick = async () => {
+        const format = downloading ?? lastFormat;
+        await downloadNow(format, "manual fallback click");
+        setShowDownloadModal(false);
+        setDownloading(null);
+        setShowThanksModal(true);
+    };
+
+    /** «Завантажити ще раз» з вікна після завантаження — теж у межах ліміту. */
+    const handleRetry = () => {
+        if (!takeDownloadSlot()) {
+            setShowThanksModal(false);
+            return;
+        }
+        downloadNow(lastFormat, "retry from modal");
+    };
+
+    const handleDownload = async (format: ContractFormat) => {
         if (downloading) return;
-        setDownloading(true);
+        if (!takeDownloadSlot()) return;
+        setDownloading(format);
+        setLastFormat(format);
         setShowDownloadModal(true);
 
         const minDelay = new Promise((resolve) => setTimeout(resolve, DOWNLOAD_WAIT_SECONDS * 1000));
 
         try {
-            const [res] = await Promise.all([
-                fetch(pdfUrl, { credentials: "same-origin" }),
-                minDelay,
-            ]);
-
+            const [res] = await Promise.all([fetch(urlFor(format), { credentials: "same-origin" }), minDelay]);
             if (!res.ok) throw new Error("Download failed");
-
-            const blob = await res.blob();
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = "dogovir-najmu-zhytla.pdf";
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
-
-            logContractDownload();
-
-            gTag.event({
-                action: "download_contract_template",
-                category: "contract_page",
-                label: "PDF template download",
-            });
+            saveBlob(await res.blob(), format);
+            trackDownload(format, "download");
         } catch {
-            window.open(pdfUrl, "_blank", "noopener,noreferrer");
-            logContractDownload();
-            gTag.event({
-                action: "download_contract_template",
-                category: "contract_page",
-                label: "PDF template download fallback",
-            });
+            window.open(urlFor(format), "_blank", "noopener,noreferrer");
+            trackDownload(format, "download fallback");
         } finally {
             setShowDownloadModal(false);
-            setDownloading(false);
-            // Показуємо подяку ПІСЛЯ того, як людина отримала файл
+            setDownloading(null);
+            // Показуємо вікно «що далі» ПІСЛЯ того, як людина отримала файл
             setShowThanksModal(true);
         }
     };
 
-    const fadeIn = (delay = 0) => ({
-        initial: { opacity: 0, y: 20 },
-        animate: { opacity: 1, y: 0 },
-        transition: { duration: 0.4, delay },
-    });
+    const crossLinks = [
+        { href: "/tools/calculator", title: "Порахувати реальну вартість оренди", desc: "Комуналка, застава, комісія — в один клік", event: "click_calculator_link" },
+        { href: "/tools/checklist", title: "Чек-лист огляду квартири", desc: "Що перевірити ще до підписання цього договору", event: "click_checklist_link" },
+    ];
 
     return (
-        <main className="relative min-h-screen bg-black text-white">
+        <main className="relative w-full text-ink">
             <HeaderFoxFlat />
-            <div className="h-14" />
 
-            <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
-                <div className="absolute left-1/2 top-[-5%] h-[600px] w-[700px] -translate-x-1/2 rounded-full bg-orange-500/10 blur-3xl" />
-            </div>
+            <div className="max-w-container mx-auto px-4 md:px-6 pt-4 md:pt-7 pb-14 md:pb-[72px] flex flex-col gap-10 md:gap-12">
+                <div className="flex flex-col gap-5">
+                    <Breadcrumbs items={[{ name: "Головна", href: "/" }, { name: "Договір оренди" }]} />
 
-            <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-12">
-                <motion.p
-                    {...fadeIn(0)}
-                    className="text-center text-xs font-bold tracking-widest text-orange-500 uppercase mb-2"
-                >
-                    Документи
-                </motion.p>
-                <motion.h1
-                    {...fadeIn(0.05)}
-                    className="text-center font-black mb-2 leading-tight"
-                    style={{
-                        fontFamily: "'Unbounded', sans-serif",
-                        fontSize: "clamp(24px, 3.5vw, 38px)",
-                        letterSpacing: "-1px",
-                    }}
-                >
-                    Договір оренди квартири — шаблон PDF
-                </motion.h1>
-                <motion.p
-                    {...fadeIn(0.1)}
-                    className="text-center text-white/50 text-sm max-w-lg mx-auto mb-8 leading-relaxed"
-                >
-                    Типова форма за гл. 59 § 2 Цивільного кодексу України: сам договір, опис майна, акти
-                    прийому-передачі та повернення — 9 сторінок, готові до заповнення.
-                </motion.p>
+                    <div className="flex flex-col gap-2.5 max-w-[820px]">
+                        <h1 className="m-0 text-[28px] md:text-[40px] leading-[1.15] font-bold tracking-[-0.01em]">Договір оренди квартири — шаблон PDF</h1>
+                        <p className="m-0 text-base md:text-lg leading-[1.6] text-muted">
+                            Типова форма за гл. 59 § 2 Цивільного кодексу України: сам договір, опис майна, акти
+                            прийому-передачі та повернення — 9 сторінок, готові до заповнення.
+                        </p>
+                    </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6 items-start">
-                    <motion.div {...fadeIn(0.2)} className="lg:col-span-7 lg:order-1">
-                        <DocumentPreview
-                            onDownload={handleDownload}
-                            downloading={downloading}
-                        />
-                    </motion.div>
-
-                    <div className="lg:col-span-5 lg:order-2 lg:sticky lg:top-20 self-start space-y-4">
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ duration: 0.4, delay: 0.15 }}
-                            className="space-y-4"
-                        >
-                            <div className="relative rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-5 overflow-hidden">
-                                <div className="flex items-center gap-3 mb-4">
-                                    <div className="flex-shrink-0 w-12 h-14 rounded-lg bg-white/[0.04] border border-white/10 flex flex-col items-center justify-center gap-1">
-                                        <FileText className="w-5 h-5 text-orange-400" strokeWidth={1.5} />
-                                        <span className="text-[8px] font-bold text-white/40 tracking-wider">
-                                            PDF
-                                        </span>
-                                    </div>
-                                    <div>
-                                        <p className="text-[10px] font-bold tracking-wider text-orange-500/80 uppercase mb-1">
-                                            Безкоштовно · без реєстрації
-                                        </p>
-                                        <h2
-                                            className="text-white font-bold leading-snug"
-                                            style={{
-                                                fontFamily: "'Unbounded', sans-serif",
-                                                fontSize: "13.5px",
-                                            }}
-                                        >
-                                            Договір найму житлового приміщення
-                                        </h2>
+                    <div className="grid gap-5 lg:gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
+                        {/* ── Завантаження ── */}
+                        <aside aria-label="Завантаження" className="contents lg:flex lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24 flex-col gap-4">
+                            <div className="order-1 lg:order-none bg-peach-tint lg:bg-surface lg:border lg:border-line rounded-[22px] lg:rounded-[24px] lg:shadow-card p-[18px] lg:p-6 flex flex-col gap-4">
+                                <div className="flex gap-3.5 items-center">
+                                    <span aria-hidden="true" className="w-12 h-14 shrink-0 rounded-[10px] bg-surface lg:bg-peach-tint text-accent-text text-xs font-bold flex items-end justify-center pb-2">{format === "pdf" ? "PDF" : "DOCX"}</span>
+                                    <div className="flex flex-col gap-0.5">
+                                        <span className="text-[13px] font-bold text-accent-text">Безкоштовно · без реєстрації</span>
+                                        <h2 className="m-0 text-lg lg:text-[19px] font-bold leading-[1.3]">Договір найму житлового приміщення</h2>
                                     </div>
                                 </div>
-                                <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-white/40 mb-4">
-                                    <span>9 сторінок</span>
-                                    <span className="w-1 h-1 rounded-full bg-white/20 mt-1.5" />
-                                    <span>3 додатки</span>
-                                    <span className="w-1 h-1 rounded-full bg-white/20 mt-1.5" />
-                                    <span>Формат A4</span>
-                                </div>
-
-                                {/* ГОЛОВНА КНОПКА ЗАВАНТАЖЕННЯ */}
-                                <button
-                                    type="button"
-                                    onClick={handleDownload}
-                                    disabled={downloading}
-                                    className="flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-orange-500 text-black hover:bg-transparent hover:text-orange-500 border-2 border-orange-500 transition-all text-sm font-bold w-full disabled:opacity-60 disabled:cursor-not-allowed shadow-lg shadow-orange-500/10"
-                                    style={{ fontFamily: "'Unbounded', sans-serif" }}
-                                >
-                                    <Download className="w-4 h-4 stroke-[2.5]" />
-                                    {downloading ? "Завантаження…" : "Завантажити PDF"}
-                                </button>
-                            </div>
-
-                            <Card>
-                                <SectionLabel>Що входить у файл</SectionLabel>
-                                <div>
-                                    {DOC_SECTIONS.map((s, i) => (
-                                        <div
-                                            key={s.title}
-                                            className={`flex items-center gap-2.5 py-2 ${
-                                                i !== 0 ? "border-t border-white/[0.05]" : ""
-                                            }`}
-                                        >
-                                            <div className="w-7 h-7 rounded-md bg-orange-500/10 border border-orange-500/20 flex items-center justify-center flex-shrink-0">
-                                                <s.icon
-                                                    className="w-3.5 h-3.5 text-orange-400"
-                                                    strokeWidth={2}
-                                                />
-                                            </div>
-                                            <p className="flex-1 min-w-0 text-xs font-bold text-white leading-snug">
-                                                {s.title}
-                                            </p>
-                                            <span className="text-[10px] text-white/25 flex-shrink-0">
-                                                {s.pages}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </Card>
-
-                            <Card>
-                                <SectionLabel>Перед підписанням перевірте</SectionLabel>
-                                <div className="space-y-2">
-                                    {CHECKLIST.map((item) => {
-                                        const href = item.href;
+                                <span className="text-sm text-muted">
+                                    {format === "pdf" ? "9 сторінок · 3 додатки · Формат A4" : "Договір і 3 додатки · Формат A4 · Можна редагувати"}
+                                </span>
+                                <div role="radiogroup" aria-label="Формат файлу" className="grid grid-cols-2 gap-1 p-1 rounded-[14px] bg-surface lg:bg-page">
+                                    {FORMAT_OPTIONS.map((o) => {
+                                        const on = format === o.value;
                                         return (
-                                            <div key={item.text} className="flex items-start gap-2">
-                                                <Check
-                                                    className="w-3.5 h-3.5 text-orange-400 flex-shrink-0 mt-0.5"
-                                                    strokeWidth={3}
-                                                />
-                                                {href ? (
-                                                    <a
-                                                        href={href}
-                                                        onClick={() =>
-                                                            gTag.event({
-                                                                action: "click_checklist_link",
-                                                                category: "contract_page",
-                                                                label: href,
-                                                            })
-                                                        }
-                                                        className="text-[11px] text-white/55 leading-relaxed hover:text-orange-400 underline decoration-white/20 underline-offset-2 transition-colors"
-                                                    >
-                                                        {item.text}
-                                                    </a>
-                                                ) : (
-                                                    <span className="text-[11px] text-white/55 leading-relaxed">
-                                                        {item.text}
-                                                    </span>
-                                                )}
-                                            </div>
+                                            <button key={o.value} type="button" role="radio" aria-checked={on}
+                                                    onClick={() => { setFormat(o.value); gTag.event({ action: "contract_format_select", category: "contract_page", label: o.value }); }}
+                                                    className={`min-h-11 rounded-[10px] flex flex-col items-center justify-center leading-tight transition-colors ${
+                                                        on ? "bg-ink text-white" : "text-ink hover:bg-line/60"
+                                                    }`}>
+                                                <span className="text-[15px] font-bold">{o.label}</span>
+                                                <span className={`text-xs ${on ? "text-white/70" : "text-muted"}`}>{o.hint}</span>
+                                            </button>
                                         );
                                     })}
                                 </div>
-                            </Card>
-                        </motion.div>
+                                <button type="button" onClick={() => handleDownload(format)} disabled={!!downloading || limited}
+                                        className={buttonClass("primary", "lg", "w-full text-[17px] gap-2.5")}>
+                                    <IconDownload />
+                                    {downloading ? "Завантаження…" : `Завантажити ${format === "pdf" ? "PDF" : "Word"}`}
+                                </button>
+                                {limited && (
+                                    <p role="status" className="m-0 -mt-1 text-sm text-center text-accent-text leading-snug">
+                                        Ви вже завантажили договір {LIMIT_MAX} разів за годину. Спробуйте знову через {minutesLeft} хв.
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="order-3 lg:order-none bg-surface border border-line rounded-card px-5 lg:px-6 py-4 lg:py-5 flex flex-col">
+                                <h2 className="m-0 mb-1.5 text-[15px] font-bold">Що входить у файл</h2>
+                                {DOC_SECTIONS.map((s, i) => (
+                                    <button key={s.title} type="button"
+                                            onClick={() => { setPageIndex(QUICK_JUMP[i].page - 1); gTag.event({ action: "preview_page_view", category: "contract_page", label: s.title }); }}
+                                            className="min-h-11 py-2 flex justify-between items-center gap-3 text-left border-t border-[#F3F0EE] hover:text-accent-text-2">
+                                        <span className="flex flex-col">
+                                            <span className="text-[15px] font-medium">{s.title}</span>
+                                            <span className="lg:hidden text-[13px] text-subtle">{s.desc}</span>
+                                        </span>
+                                        <span className="text-[13px] text-subtle whitespace-nowrap">{s.pages}</span>
+                                    </button>
+                                ))}
+                            </div>
+
+                            <div className="order-4 lg:order-none bg-surface border border-line rounded-card px-5 lg:px-6 py-4 lg:py-5 flex flex-col gap-2.5">
+                                <h2 className="m-0 text-[15px] font-bold">Перед підписанням перевірте</h2>
+                                <ul className="m-0 p-0 list-none flex flex-col gap-2.5">
+                                    {CHECKLIST.map((item) => (
+                                        <li key={item.text} className="flex gap-2.5 items-start text-[14.5px] leading-[1.5]">
+                                            <IconCheck />
+                                            {item.href ? (
+                                                <Link href={item.href}
+                                                      onClick={() => gTag.event({ action: "click_checklist_link", category: "contract_page", label: item.href! })}
+                                                      className="text-ink underline decoration-line-strong underline-offset-2 hover:text-accent-text-2">
+                                                    {item.text}
+                                                </Link>
+                                            ) : (
+                                                <span>{item.text}</span>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        </aside>
+
+                        {/* ── Перегляд ── */}
+                        <div className="order-2 lg:order-none lg:col-start-1 lg:row-start-1 min-w-0">
+                            <ContractPreview index={pageIndex} onIndex={setPageIndex} format={format}
+                                             onDownload={() => handleDownload(format)} downloading={!!downloading || limited} />
+                        </div>
                     </div>
                 </div>
 
-                <motion.div {...fadeIn(0.24)} className="mb-10">
-                    <div className="rounded-2xl border border-orange-500/20 bg-orange-500/[0.03] p-5 sm:p-6">
-                        <div className="flex items-center gap-2 mb-5">
-                            <Scale className="w-4 h-4 text-orange-400" strokeWidth={2} />
-                            <p className="text-xs font-bold tracking-wider text-orange-400/80 uppercase">
-                                Норми ЦКУ, на які варто спертись
-                            </p>
-                        </div>
-                        <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-5 sm:overflow-visible">
-                            {LEGAL_ARTICLES.map((a) => (
-                                <div
-                                    key={a.art}
-                                    className="flex-shrink-0 w-[200px] sm:w-auto rounded-xl border border-white/[0.06] bg-white/[0.02] p-4"
-                                >
-                                    <p className="text-orange-400 font-bold text-xs mb-2">{a.art}</p>
-                                    <p className="text-[11px] text-white/50 leading-relaxed">{a.note}</p>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </motion.div>
-
-                <motion.div {...fadeIn(0.3)} className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                    <a
-                        href="/tools/calculator"
-                        onClick={() =>
-                            gTag.event({
-                                action: "click_calculator_link",
-                                category: "contract_page",
-                                label: "cross_link",
-                            })
-                        }
-                        className="group flex items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 hover:border-orange-500/25 hover:bg-orange-500/[0.03] transition-all"
-                    >
-                        <div>
-                            <p className="text-sm font-bold text-white mb-1">
-                                Порахувати реальну вартість оренди
-                            </p>
-                            <p className="text-xs text-white/40">Комуналка, застава, комісія — в один клік</p>
-                        </div>
-                        <ChevronRight className="w-5 h-5 text-orange-400 flex-shrink-0 group-hover:translate-x-1 transition-transform" />
-                    </a>
-
-                    <a
-                        href="/tools/checklist"
-                        onClick={() =>
-                            gTag.event({
-                                action: "click_checklist_link",
-                                category: "contract_page",
-                                label: "cross_link",
-                            })
-                        }
-                        className="group flex items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 hover:border-orange-500/25 hover:bg-orange-500/[0.03] transition-all"
-                    >
-                        <div>
-                            <p className="text-sm font-bold text-white mb-1">Чек-лист огляду квартири</p>
-                            <p className="text-xs text-white/40">
-                                Що перевірити ще до підписання цього договору
-                            </p>
-                        </div>
-                        <ChevronRight className="w-5 h-5 text-orange-400 flex-shrink-0 group-hover:translate-x-1 transition-transform" />
-                    </a>
-                </motion.div>
-
-                <motion.div {...fadeIn(0.32)} className="mb-4">
-                    <SectionLabel>Читайте також</SectionLabel>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {RELATED_ARTICLES.map((post) => (
-                            <a
-                                key={post.href}
-                                href={post.href}
-                                onClick={() =>
-                                    gTag.event({
-                                        action: "click_related_article",
-                                        category: "contract_page",
-                                        label: post.href,
-                                    })
-                                }
-                                className="group flex items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 hover:border-orange-500/25 hover:bg-orange-500/[0.03] transition-all"
-                            >
-                                <div>
-                                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded border w-fit block mb-2 text-green-400 bg-green-400/10 border-green-400/20">
-                                        Гайд
-                                    </span>
-                                    <p className="text-sm font-bold text-white mb-1">{post.title}</p>
-                                    <p className="text-xs text-white/40">{post.desc}</p>
-                                </div>
-                                <ChevronRight className="w-5 h-5 text-orange-400 flex-shrink-0 group-hover:translate-x-1 transition-transform" />
-                            </a>
+                {/* ── Норми ЦКУ ── */}
+                <section className="flex flex-col gap-4">
+                    <h2 className="m-0 text-2xl md:text-[28px] font-bold">Норми ЦКУ, на які варто спертись</h2>
+                    <ul className="m-0 p-0 list-none -mx-4 px-4 md:mx-0 md:px-0 flex gap-3 overflow-x-auto [scrollbar-width:none] md:grid md:grid-cols-3 lg:grid-cols-5 md:overflow-visible">
+                        {LEGAL_ARTICLES.map((a) => (
+                            <li key={a.art} className="shrink-0 w-[220px] md:w-auto bg-surface border border-line rounded-2xl p-[18px] flex flex-col gap-1.5">
+                                <span className="text-sm font-bold text-accent-text">{a.art}</span>
+                                <span className="text-[15px] leading-[1.5]">{a.note}</span>
+                            </li>
                         ))}
-                    </div>
-                </motion.div>
+                    </ul>
+                </section>
 
-                <motion.div {...fadeIn(0.34)} className="mb-12">
-                    <a
-                        href="https://t.me/FoxFlat_bot?start=website_contract"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() =>
-                            gTag.event({
-                                action: "click_telegram_bot",
-                                category: "contract_page",
-                                label: "website_contract_banner",
-                            })
-                        }
-                        className="flex items-center justify-center gap-2 rounded-2xl font-bold text-xs sm:text-sm text-black bg-orange-500 hover:bg-transparent hover:text-orange-500 border-2 border-orange-500 transition-all p-5 w-full"
-                        style={{ fontFamily: "'Unbounded', sans-serif" }}
-                    >
+                {/* ── Інструменти ── */}
+                <section aria-label="Інструменти" className="grid gap-3 md:gap-4 md:grid-cols-2">
+                    {crossLinks.map((l) => (
+                        <Link key={l.href} href={l.href}
+                              onClick={() => gTag.event({ action: l.event, category: "contract_page", label: "cross_link" })}
+                              className="group bg-peach-tint rounded-card px-6 py-[22px] no-underline text-ink hover:text-ink flex justify-between items-center gap-4">
+                            <span className="flex flex-col gap-1">
+                                <span className="text-lg font-bold">{l.title}</span>
+                                <span className="text-[15px] text-muted">{l.desc}</span>
+                            </span>
+                            <span aria-hidden="true" className="text-[22px] transition-transform group-hover:translate-x-1">→</span>
+                        </Link>
+                    ))}
+                </section>
+
+                {/* ── SEO-тексти ── */}
+                <section className="grid gap-4 lg:grid-cols-3">
+                    <div className="bg-surface border border-line rounded-card p-6 flex flex-col gap-2.5">
+                        <h2 className="m-0 text-xl font-bold">Навіщо оформлювати договір оренди письмово</h2>
+                        <p className="m-0 text-[15px] leading-[1.65] text-muted">
+                            Усна домовленість про оренду не захищає жодну зі сторін: якщо виникне спір про суму
+                            застави, строк попередження про виїзд чи стан техніки при заселенні, довести свою
+                            правоту без документа майже неможливо. Письмовий договір фіксує ціну, строк, права та
+                            обов&#39;язки обох сторін і дає підставу звернутися до суду, якщо умови порушено.
+                        </p>
+                    </div>
+                    <div className="bg-surface border border-line rounded-card p-6 flex flex-col gap-2.5">
+                        <h2 className="m-0 text-xl font-bold">Як користуватись цим шаблоном</h2>
+                        <p className="m-0 text-[15px] leading-[1.65] text-muted">
+                            Завантажте PDF, роздрукуйте у двох примірниках і заповніть порожні поля разом з другою
+                            стороною ще до передачі грошей. Зверніть особливу увагу на три моменти:
+                        </p>
+                        <ul className="m-0 pl-5 list-disc flex flex-col gap-1.5 text-[15px] leading-[1.6] text-[#3D3D4D]">
+                            <li><strong>Опис майна (Додаток 1):</strong> зафіксуйте стан техніки та показники лічильників — це головний доказ у разі спору про заставу.</li>
+                            <li><strong>Умови застави (п. 4):</strong> пропишіть конкретний строк повернення коштів і підстави для утримання.</li>
+                            <li><strong>Порядок зміни ціни (п. 3.4):</strong> переконайтесь, що підвищення оренди можливе лише за письмовою згодою обох сторін.</li>
+                        </ul>
+                    </div>
+                    <div className="bg-peach-tint rounded-card p-6 flex flex-col gap-2.5">
+                        <h2 className="m-0 text-xl font-bold">Шаблон — це відправна точка, не заміна юриста</h2>
+                        <p className="m-0 text-[15px] leading-[1.65] text-[#3D3D4D]">
+                            Документ складено на основі типових норм глави 59 Цивільного кодексу України та
+                            охоплює найчастіші ситуації в оренді житла. Але кожна угода індивідуальна: якщо в
+                            об&#39;єкті є співвласники, іпотека чи нестандартні умови, перед підписанням варто
+                            показати заповнений договір юристу.
+                        </p>
+                    </div>
+                </section>
+
+                {/* ── FAQ ── */}
+                <section className="flex flex-wrap gap-4 md:gap-10">
+                    <div className="flex-[1_1_280px]">
+                        <h2 className="m-0 text-2xl md:text-[30px] font-bold">Часті запитання</h2>
+                    </div>
+                    <div className="flex-[999_1_560px] min-w-0 flex flex-col gap-2.5">
+                        {faqs.map((item) => <FaqItem key={item.q} item={item} />)}
+                    </div>
+                </section>
+
+                {/* ── Читайте також ── */}
+                <section className="flex flex-col gap-4">
+                    <h2 className="m-0 text-2xl font-bold">Читайте також</h2>
+                    <ul className="m-0 p-0 list-none grid gap-3 md:grid-cols-2">
+                        {RELATED_ARTICLES.map((post) => (
+                            <li key={post.href}>
+                                <Link href={post.href}
+                                      onClick={() => gTag.event({ action: "click_related_article", category: "contract_page", label: post.href })}
+                                      className="h-full bg-surface border border-line rounded-2xl px-5 py-[18px] flex justify-between gap-4 items-center no-underline text-ink hover:text-ink hover:border-line-strong">
+                                    <span className="flex flex-col gap-1">
+                                        <span className="text-[13px] font-medium text-accent-text">Гайд</span>
+                                        <span className="text-base font-bold">{post.title}</span>
+                                        <span className="text-sm text-muted">{post.desc}</span>
+                                    </span>
+                                    <span aria-hidden="true" className="text-subtle">→</span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                    <a href="https://t.me/FoxFlat_bot?start=website_contract" target="_blank" rel="noopener noreferrer"
+                       onClick={() => gTag.event({ action: "click_telegram_bot", category: "contract_page", label: "website_contract_banner" })}
+                       className={buttonClass("primary", "md", "self-stretch md:self-center mt-2 px-6")}>
                         Знайти квартиру через @FoxFlat_bot
                     </a>
-                </motion.div>
-
-                <section className="relative py-4 px-0">
-                    <div className="space-y-4 max-w-4xl mx-auto">
-                        {faqs.map((item, index) => (
-                            <FaqItem key={index} item={item} index={index} />
-                        ))}
-                    </div>
                 </section>
             </div>
 
-            <motion.section
-                initial={{ opacity: 0 }}
-                whileInView={{ opacity: 1 }}
-                viewport={{ once: true }}
-                className="mt-20 max-w-4xl mx-auto px-4 sm:px-6 text-white/60 space-y-8 border-t border-white/10 pt-12"
-            >
-                <div>
-                    <h2 className="text-xl font-black text-white mb-4">
-                        Навіщо оформлювати договір оренди письмово
-                    </h2>
-                    <p className="leading-relaxed">
-                        Усна домовленість про оренду не захищає жодну зі сторін: якщо виникне спір про суму
-                        застави, строк попередження про виїзд чи стан техніки при заселенні, довести свою
-                        правоту без документа майже неможливо. Письмовий договір фіксує ціну, строк, права та
-                        обов&#39;язки обох сторін і дає підставу звернутися до суду, якщо умови порушено.
-                    </p>
-                </div>
-
-                <div>
-                    <h2 className="text-xl font-black text-white mb-4">Як користуватись цим шаблоном</h2>
-                    <p className="leading-relaxed mb-4">
-                        Завантажте PDF, роздрукуйте у двох примірниках і заповніть порожні поля разом з другою
-                        стороною ще до передачі грошей. Зверніть особливу увагу на три моменти:
-                    </p>
-                    <ul className="list-disc pl-5 space-y-2">
-                        <li>
-                            <strong>Опис майна (Додаток 1):</strong> зафіксуйте стан техніки та показники
-                            лічильників — це головний доказ у разі спору про заставу.
-                        </li>
-                        <li>
-                            <strong>Умови застави (п. 4):</strong> пропишіть конкретний строк повернення коштів
-                            і підстави для утримання.
-                        </li>
-                        <li>
-                            <strong>Порядок зміни ціни (п. 3.4):</strong> переконайтесь, що підвищення оренди
-                            можливе лише за письмовою згодою обох сторін.
-                        </li>
-                    </ul>
-                </div>
-
-                <div>
-                    <h2 className="text-xl font-black text-white mb-4">
-                        Шаблон — це відправна точка, не заміна юриста
-                    </h2>
-                    <p className="leading-relaxed">
-                        Документ складено на основі типових норм глави 59 Цивільного кодексу України та
-                        охоплює найчастіші ситуації в оренді житла. Але кожна угода індивідуальна: якщо в
-                        об&#39;єкті є співвласники, іпотека чи нестандартні умови, перед підписанням варто
-                        показати заповнений договір юристу.
-                    </p>
-                </div>
-            </motion.section>
-
-            {/* МОДАЛКА ПІД ЧАС ЗАВАНТАЖЕННЯ */}
-            {mounted &&
-                showDownloadModal &&
-                createPortal(
-                    <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-                        <div
-                            className="w-full max-w-sm rounded-2xl bg-[#111] p-8 text-center shadow-2xl"
-                            style={{ border: "1px solid rgba(255,255,255,0.08)" }}
-                        >
-                            <div className="mx-auto mb-4 w-14 h-14 rounded-full flex items-center justify-center bg-orange-500/15 border border-orange-500/25">
-                                <Download className="w-6 h-6 text-orange-400" strokeWidth={2.5} />
-                            </div>
-
-                            <p
-                                className="text-white font-bold mb-2"
-                                style={{ fontFamily: "'Unbounded', sans-serif", fontSize: "15px" }}
-                            >
-                                Готуємо ваш файл
-                            </p>
-                            <p className="text-sm text-white/55 leading-relaxed mb-5">
-                                Зачекайте кілька секунд — PDF-документ формується.
-                            </p>
-
-                            <div className="flex items-center justify-center gap-1.5 text-[10px] text-white/25">
-                                <div className="w-2.5 h-2.5 rounded-full border-2 border-white/15 border-t-white/40 animate-spin" />
-                                <span>
-                                    {secondsLeft > 0
-                                        ? `завантаження почнеться через ${secondsLeft} с…`
-                                        : "завантажуємо…"}
-                                </span>
-                            </div>
-
-                            {showManualFallback && (
-                                <button
-                                    onClick={handleManualDownloadClick}
-                                    className="mt-3 text-xs text-orange-400 hover:text-orange-300 underline underline-offset-2 transition-colors"
-                                >
-                                    Завантаження не почалось? Натисніть сюди
-                                </button>
-                            )}
-                        </div>
-                    </div>,
-                    document.body
-                )}
-
-            {/* МОДАЛКА ПІСЛЯ УСПІШНОГО ЗАВАНТАЖЕННЯ */}
-            {mounted &&
-                showThanksModal &&
-                createPortal(
-                    <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-                        <div className="relative w-full max-w-sm rounded-2xl border border-white/10 bg-[#111] p-8 text-center shadow-2xl">
-                            <button
-                                onClick={() => setShowThanksModal(false)}
-                                aria-label="Закрити"
-                                className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white/60 hover:text-white flex items-center justify-center transition-colors"
-                            >
-                                <X className="w-4 h-4" strokeWidth={2.5} />
-                            </button>
-
-                            <div className="mx-auto mb-4 w-12 h-12 rounded-full bg-green-500/15 border border-green-500/30 flex items-center justify-center">
-                                <Check className="w-6 h-6 text-green-400" strokeWidth={3} />
-                            </div>
-
-                            <p
-                                className="text-white font-bold mb-2"
-                                style={{ fontFamily: "'Unbounded', sans-serif", fontSize: "15px" }}
-                            >
-                                Договір завантажено
-                            </p>
-                            <p className="text-sm text-white/50 leading-relaxed mb-6">
-                                Роздрукуйте у двох примірниках і заповніть разом з другою стороною.
-                            </p>
-
-                            <button
-                                onClick={() => setShowThanksModal(false)}
-                                className="w-full py-3 px-6 rounded-xl bg-orange-500 text-black font-bold text-sm border-2 border-orange-500 hover:bg-transparent hover:text-orange-500 transition-all"
-                                style={{ fontFamily: "'Unbounded', sans-serif" }}
-                            >
-                                Зрозуміло
-                            </button>
-                        </div>
-                    </div>,
-                    document.body
-                )}
+            {mounted && showDownloadModal && createPortal(
+                <DownloadWaitModal secondsLeft={secondsLeft} showManualFallback={showManualFallback} onManual={handleManualDownloadClick} />,
+                document.body
+            )}
+            {mounted && showThanksModal && createPortal(
+                <AfterDownloadModal
+                    format={lastFormat}
+                    onClose={() => setShowThanksModal(false)}
+                    onRetry={handleRetry}
+                />,
+                document.body
+            )}
         </main>
     );
 }

@@ -11,7 +11,7 @@ export function generateReviewsSchema(reviews: Review[]) {
         '@type': 'Product',
         name: 'FoxFlat Telegram Bot',
         description:
-            'Сервіс для пошуку квартир в оренду без посередників через Telegram-бот FoxFlat.',
+            'Telegram-бот FoxFlat для моніторингу нових оголошень про оренду квартир.',
         brand: 'FoxFlat',
         aggregateRating: {
             '@type': 'AggregateRating',

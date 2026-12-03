@@ -3,10 +3,10 @@ import RentalContractClient from "./RentalContractClient";
 import FooterFoxFlat from "@/src/components/FooterFoxFlat";
 
 const SITE_URL = "https://foxflat.com.ua";
-const PAGE_URL = `${SITE_URL}/tools/dogovir-orendy`;
+const PAGE_URL = `${SITE_URL}/docs/dogovir-orendy`;
 const OG_IMAGE = `${SITE_URL}/og-dogovir.png`;
 const PDF_PATH = "/api/download-contract";
-const PDF_URL = `${SITE_URL}/tools/dogovir-orendy`;
+const PDF_URL = `${SITE_URL}/docs/dogovir-orendy`;
 
 export const metadata: Metadata = {
     metadataBase: new URL(SITE_URL),
@@ -61,7 +61,7 @@ export default function RentalContractPage() {
                 "@id": `${SITE_URL}/#organization`,
                 name: "FoxFlat",
                 url: `${SITE_URL}/`,
-                logo: `${SITE_URL}/logo.png`,
+                logo: `${SITE_URL}/images/logo.png`,
                 sameAs: ["https://t.me/FoxFlat_bot"],
             },
             {
@@ -152,7 +152,7 @@ export default function RentalContractPage() {
     };
 
     return (
-        <div className="relative min-h-screen w-full bg-black text-white">
+        <div className="min-h-screen w-full flex flex-col bg-page-mobile md:bg-page text-ink">
             <script
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdData) }}

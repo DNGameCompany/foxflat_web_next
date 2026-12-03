@@ -1,144 +1,57 @@
 'use client';
 
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useId, useState } from 'react';
 import Link from 'next/link';
-import { faqs, type FAQItem } from './faqData';
+import { faqs } from './faqData';
 
-function FaqItem({ item, index }: { item: FAQItem; index: number }) {
-    const [open, setOpen] = useState(false);
+export default function FaqFoxFlat() {
+    const [open, setOpen] = useState(0);
+    const uid = useId();
 
     return (
-        <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.4, delay: index * 0.07 }}
-            className={`border rounded-xl overflow-hidden transition-colors duration-200 ${
-                open
-                    ? 'border-orange-500/30 bg-orange-500/[0.04]'
-                    : 'border-white/[0.06] bg-white/[0.02] hover:border-white/10'
-            }`}
-        >
-            <button
-                onClick={() => setOpen(!open)}
-                className="w-full flex items-center justify-between gap-4 px-6 py-5 text-left"
-            >
-                <span
-                    className={`text-sm font-semibold leading-snug transition-colors ${
-                        open ? 'text-orange-400' : 'text-white'
-                    }`}
-                    style={{
-                        fontFamily: "'Unbounded', sans-serif",
-                        fontSize: '13px',
-                    }}
-                >
-                    {item.q}
-                </span>
+        <section className="max-w-container mx-auto px-4 md:px-6 pt-14 md:pt-[72px] flex flex-wrap gap-6 md:gap-10">
+            <div className="flex-[1_1_280px] flex flex-col gap-3">
+                <h2 className="m-0 text-[26px] md:text-[34px] font-bold tracking-[-0.01em] leading-tight">Часті запитання про FoxFlat</h2>
+                <p className="m-0 text-base leading-[1.55] text-muted">
+                    Не знайшов відповідь?{' '}
+                    <a href="https://t.me/FoxFlatSupport" target="_blank" rel="noopener noreferrer" className="font-bold text-ink hover:text-accent-text-2 underline underline-offset-2">
+                        Напиши в підтримку
+                    </a>
+                </p>
+            </div>
 
-                <span
-                    className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-300 ${
-                        open
-                            ? 'bg-orange-500 text-black rotate-45'
-                            : 'bg-white/[0.06] text-white/40'
-                    }`}
-                >
-                    +
-                </span>
-            </button>
-
-            <AnimatePresence initial={false}>
-                {open && (
-                    <motion.div
-                        key="content"
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{
-                            duration: 0.3,
-                            ease: [0.4, 0, 0.2, 1],
-                        }}
-                    >
-                        <div className="px-6 pb-5 text-sm text-white/50 leading-relaxed">
-                            <p>{item.a}</p>
-
-                            {item.type === 'calculator' &&
-                                item.href &&
-                                item.linkText && (
-                                    <Link
-                                        href={item.href}
-                                        className="inline-block mt-3 text-orange-400 hover:text-white transition-colors underline decoration-orange-500/50 underline-offset-4"
-                                    >
+            <div className="flex-[999_1_560px] min-w-0 flex flex-col gap-2.5">
+                {faqs.map((item, i) => {
+                    const isOpen = open === i;
+                    const btnId = `${uid}-q-${i}`;
+                    const panelId = `${uid}-a-${i}`;
+                    return (
+                        <div key={item.q} className="bg-surface border border-line rounded-2xl">
+                            <h3 className="m-0">
+                                <button
+                                    id={btnId}
+                                    type="button"
+                                    aria-expanded={isOpen}
+                                    aria-controls={panelId}
+                                    onClick={() => setOpen(isOpen ? -1 : i)}
+                                    className="w-full min-h-[60px] px-5 py-4 flex justify-between items-center gap-4 text-left text-base md:text-[17px] font-bold text-ink rounded-2xl"
+                                >
+                                    <span>{item.q}</span>
+                                    <span aria-hidden="true" className="text-[22px] font-medium text-subtle shrink-0">{isOpen ? '−' : '+'}</span>
+                                </button>
+                            </h3>
+                            {/* Відповідь завжди в DOM (hidden): текст FAQPage з JSON-LD має бути на сторінці */}
+                            <div id={panelId} role="region" aria-labelledby={btnId} hidden={!isOpen} className="px-5 pb-[18px] text-base leading-[1.6] text-muted">
+                                <p className="m-0">{item.a}</p>
+                                {item.type === 'calculator' && item.href && item.linkText && (
+                                    <Link href={item.href} className="inline-block mt-3 font-medium text-accent-text-2 hover:text-accent-text underline underline-offset-4">
                                         {item.linkText}
                                     </Link>
                                 )}
+                            </div>
                         </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-        </motion.div>
-    );
-}
-
-export default function FaqFoxFlat() {
-    return (
-        <section className="relative py-24 px-4">
-            <div
-                className="absolute right-0 top-1/2 -translate-y-1/2 w-96 h-96 pointer-events-none opacity-[0.06]"
-                style={{
-                    background:
-                        'radial-gradient(circle, #F97316 0%, transparent 70%)',
-                }}
-            />
-
-            <div className="relative max-w-3xl mx-auto">
-                <motion.p
-                    initial={{ opacity: 0 }}
-                    whileInView={{ opacity: 1 }}
-                    viewport={{ once: true }}
-                    className="text-center text-xs font-bold tracking-widest text-orange-500 uppercase mb-4"
-                >
-                    FAQ
-                </motion.p>
-
-                <motion.h2
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.5 }}
-                    className="text-center font-black mb-4 leading-tight"
-                    style={{
-                        fontFamily: "'Unbounded', sans-serif",
-                        fontSize: 'clamp(24px, 3vw, 38px)',
-                        letterSpacing: '-1px',
-                    }}
-                >
-                    Часті запитання про FoxFlat
-                </motion.h2>
-
-                <div className="flex flex-col gap-3">
-                    {faqs.map((item, i) => (
-                        <FaqItem key={i} item={item} index={i} />
-                    ))}
-                </div>
-
-                <motion.p
-                    initial={{ opacity: 0 }}
-                    whileInView={{ opacity: 1 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: 0.4 }}
-                    className="text-center text-white/30 text-sm mt-10"
-                >
-                    Не знайшов відповідь?{' '}
-                    <a
-                        href="https://t.me/FoxFlatSupport"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-orange-400 hover:text-orange-300 underline underline-offset-2 transition-colors"
-                    >
-                        Напиши в підтримку
-                    </a>
-                </motion.p>
+                    );
+                })}
             </div>
         </section>
     );

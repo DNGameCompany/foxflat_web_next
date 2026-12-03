@@ -24,7 +24,7 @@ export default function PrivacyPolicyPage() {
     };
 
     return (
-        <div className="relative min-h-screen w-full overflow-hidden bg-black text-white">
+        <div className="min-h-screen w-full flex flex-col bg-page-mobile md:bg-page text-ink">
             <ClientPrivacyPolicy pageData={pageData} />
             <FooterFoxFlat />
         </div>

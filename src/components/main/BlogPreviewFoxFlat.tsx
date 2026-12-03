@@ -1,15 +1,12 @@
-"use client";
-
 import Link from "next/link";
-import { motion } from "framer-motion";
 
-const CATEGORY_CONFIG = {
-    tips:  { label: "Поради",  color: "text-blue-400 bg-blue-400/10 border-blue-400/20" },
-    news:  { label: "Новини",  color: "text-purple-400 bg-purple-400/10 border-purple-400/20" },
-    guide: { label: "Гайд",    color: "text-green-400 bg-green-400/10 border-green-400/20" },
+const CATEGORY_LABEL = {
+    tips:  "Поради",
+    news:  "Новини",
+    guide: "Гайд",
 } as const;
 
-type Category = keyof typeof CATEGORY_CONFIG;
+type Category = keyof typeof CATEGORY_LABEL;
 
 interface Post {
     slug: string;
@@ -21,81 +18,48 @@ interface Post {
     cover_image?: string;
 }
 
+// Кольори заглушок обкладинок, якщо картинки немає
+const COVERS = ["#FFE3D6", "#E9E8F0", "#FFF1EA"];
+
 export default function BlogPreviewFoxFlat({ posts }: { posts: Post[] }) {
     if (posts.length === 0) return null;
 
     return (
-        <section className="relative w-full bg-black py-20 px-4" style={{ zIndex: 1 }}>
-            <div className="max-w-5xl mx-auto">
-
-                <div className="text-center mb-10">
-                    <p className="text-xs font-bold tracking-widest text-orange-500 uppercase mb-4">Блог</p>
-                    <h2 className="font-black mb-4 leading-tight"
-                        style={{ fontFamily: "'Unbounded', sans-serif", fontSize: "clamp(24px, 3vw, 38px)", letterSpacing: "-1px" }}>
-                        Статті та поради з оренди квартир в Україні
-                    </h2>
-                    <p className="text-white/40 text-sm max-w-md mx-auto">
-                        Поради, гайди та новини про оренду квартир в Україні
-                    </p>
+        <section className="max-w-container mx-auto px-4 md:px-6 pt-14 md:pt-[72px] flex flex-col gap-7">
+            <div className="flex flex-wrap gap-3 justify-between items-end">
+                <div className="flex flex-col gap-2">
+                    <h2 className="m-0 text-[26px] md:text-[34px] font-bold tracking-[-0.01em] leading-tight">Статті та поради з оренди квартир в Україні</h2>
+                    <p className="m-0 text-base md:text-[17px] text-muted">Поради, гайди та новини про оренду квартир в Україні</p>
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {posts.map((post, i) => {
-                        const cat = CATEGORY_CONFIG[post.category];
-                        return (
-                            <motion.div
-                                key={post.slug}
-                                initial={{ opacity: 0, y: 16 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true }}
-                                transition={{ duration: 0.4, delay: i * 0.07 }}
-                            >
-                                <Link href={`/blog/${post.slug}`}
-                                      className="group flex flex-col h-full rounded-xl border border-white/[0.06] bg-white/[0.02] hover:border-orange-500/25 hover:bg-orange-500/[0.03] transition-all duration-200 overflow-hidden">
-                                    {post.cover_image ? (
-                                        <div className="h-40 overflow-hidden">
-                                            <img src={post.cover_image} alt={post.title}
-                                                 className="w-full h-full object-cover opacity-70 group-hover:opacity-90 transition-opacity duration-300" />
-                                        </div>
-                                    ) : (
-                                        <div className="h-40 bg-gradient-to-br from-orange-500/10 to-transparent flex items-center justify-center">
-                                            <span className="text-orange-500/20 text-5xl font-black select-none"
-                                                  style={{ fontFamily: "'Unbounded', sans-serif" }}>
-                                                {post.title[0]}
-                                            </span>
-                                        </div>
-                                    )}
-                                    <div className="flex flex-col flex-1 p-4 gap-3">
-                                        <div className="flex items-center gap-2">
-                                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${cat?.color}`}>
-                                                {cat?.label}
-                                            </span>
-                                            <span className="text-[10px] text-white/20">{post.read_time} хв</span>
-                                        </div>
-                                        <h3 className="text-sm font-bold text-white/80 group-hover:text-white transition-colors leading-snug"
-                                            style={{ fontFamily: "'Unbounded', sans-serif" }}>
-                                            {post.title}
-                                        </h3>
-                                        <p className="text-xs text-white/35 leading-relaxed flex-1 line-clamp-2">{post.excerpt}</p>
-                                    </div>
-                                </Link>
-                            </motion.div>
-                        );
-                    })}
-                </div>
-
-                {/* Кнопка — без motion обгортки */}
-                <div className="mt-8 text-center" style={{ position: "relative", zIndex: 10 }}>
-                    <Link
-                        href="/blog"
-                        style={{ display: "inline-flex", cursor: "pointer" }}
-                        className="items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl border-2 border-orange-500 text-orange-500 hover:bg-orange-500/10 transition-all"
-                    >
-                        Всі статті →
-                    </Link>
-                </div>
-
+                <Link href="/blog" className="text-base font-bold text-ink hover:text-accent-text-2 underline underline-offset-2">
+                    Всі статті →
+                </Link>
             </div>
+
+            <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4">
+                {posts.map((post, i) => (
+                    <li key={post.slug}>
+                        <Link
+                            href={`/blog/${post.slug}`}
+                            className="group h-full bg-surface border border-line rounded-card overflow-hidden no-underline text-ink hover:text-ink flex flex-col hover:shadow-card transition-shadow"
+                        >
+                            {post.cover_image ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={post.cover_image} alt={post.title} loading="lazy" className="h-[140px] w-full object-cover" />
+                            ) : (
+                                <div aria-hidden="true" className="h-[140px]" style={{ background: COVERS[i % COVERS.length] }} />
+                            )}
+                            <div className="p-5 flex flex-col gap-2">
+                                <span className="text-[13px] text-subtle">
+                                    <span className="font-medium text-accent-text">{CATEGORY_LABEL[post.category] ?? "Стаття"}</span> · {post.read_time} хв
+                                </span>
+                                <h3 className="m-0 text-lg font-bold leading-[1.4] group-hover:text-accent-text">{post.title}</h3>
+                                <p className="m-0 text-[15px] leading-[1.55] text-muted line-clamp-3">{post.excerpt}</p>
+                            </div>
+                        </Link>
+                    </li>
+                ))}
+            </ul>
         </section>
     );
 }

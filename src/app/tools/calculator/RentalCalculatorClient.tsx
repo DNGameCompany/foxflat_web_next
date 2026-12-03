@@ -1,351 +1,208 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { motion } from "framer-motion";
-import { Minus, Plus } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import HeaderFoxFlat from "@/src/components/HeaderFoxFlat";
+import Breadcrumbs from "@/src/components/ui/Breadcrumbs";
+import { buttonClass } from "@/src/components/ui/Button";
 import * as gTag from "@/lib/gtag";
+import {
+    AGENT_FEE, DEPOSIT_MULTIPLIER, FIELDS, MONTH_NAMES, faqs, fmt, isHeatingMonth, pluralizeMonths,
+    type CalcField,
+} from "./calcData";
+import { generatePdfReport } from "./pdfReport";
+import { AdSlot, BotSearchCard, BudgetCheck, MonthlyChart } from "./CalcExtras";
 
-const CATEGORY_CONFIG = {
-    tips:  { label: "Поради",  color: "text-blue-400 bg-blue-400/10 border-blue-400/20" },
-    news:  { label: "Новини",  color: "text-purple-400 bg-purple-400/10 border-purple-400/20" },
-    guide: { label: "Гайд",    color: "text-green-400 bg-green-400/10 border-green-400/20" },
-} as const;
+const CATEGORY_LABEL = { tips: "Поради", news: "Новини", guide: "Гайд" } as const;
 
 interface BlogPost {
     slug: string;
     title: string;
-    category: keyof typeof CATEGORY_CONFIG;
+    category: keyof typeof CATEGORY_LABEL;
     created_at: string;
     read_time: number;
     cover_image?: string;
 }
 
-interface SliderField {
-    id: string;
-    label: string;
-    min: number;
-    max: number;
-    step: number;
-    unit: string;
-    defaultValue: number;
-    hint?: string;
-}
+// Кольори частин на смузі структури витрат (мобільна)
+const SPLIT_COLORS: Record<string, string> = {
+    rent: "#FF6833", electric: "#FFB49A", gas: "#FFB49A", water: "#FFB49A",
+    heating: "#FFD3C0", building: "#6E6E80", internet: "#6E6E80",
+};
 
-interface MoveInRow {
-    label: string;
-    val: number;
-}
+/* ───────────────────────── дрібні компоненти ───────────────────────── */
 
-// Кешуємо шрифт на рівні модуля, щоб не тягнути його з мережі при кожному експорті PDF
-let cachedFontBase64: string | null = null;
-
-const FIELDS: SliderField[] = [
-    { id: "rent",       label: "Орендна плата",         min: 2000,  max: 50000, step: 100, unit: "грн", defaultValue: 12000, hint: "Ціна з оголошення" },
-    { id: "electric",   label: "Електроенергія",         min: 0,     max: 3000,  step: 10,  unit: "грн", defaultValue: 600,   hint: "~100–300 кВт·год" },
-    { id: "gas",        label: "Газ",                    min: 0,     max: 2000,  step: 10,  unit: "грн", defaultValue: 300,   hint: "Якщо є газова колонка/котел" },
-    { id: "heating",    label: "Опалення",               min: 0,     max: 5000,  step: 50,  unit: "грн", defaultValue: 1200,  hint: "Рахунок у сезон, якщо централізоване" },
-    { id: "water",      label: "Вода",                   min: 0,     max: 1000,  step: 10,  unit: "грн", defaultValue: 200,   hint: "Холодна + гаряча" },
-    { id: "building",   label: "Обслуговування будинку", min: 0,     max: 2000,  step: 10,  unit: "грн", defaultValue: 400,   hint: "ОСББ / ЖЕК" },
-    { id: "internet",   label: "Інтернет + TV",          min: 0,     max: 600,   step: 10,  unit: "грн", defaultValue: 200,   hint: "" },
-];
-
-const DEPOSIT_MULTIPLIER = [{ label: "1 місяць", value: 1 }, { label: "2 місяці", value: 2 }, { label: "3 місяці", value: 3 }];
-const AGENT_FEE = [{ label: "Без комісії", value: 0 }, { label: "50%", value: 0.5 }, { label: "100%", value: 1 }];
-const SEGMENT_COLORS = ["bg-orange-500", "bg-blue-500", "bg-purple-500", "bg-red-500", "bg-green-500", "bg-yellow-500", "bg-pink-500"];
-
-const MONTH_NAMES = ["Січень", "Лютий", "Березень", "Квітень", "Травень", "Червень", "Липень", "Серпень", "Вересень", "Жовтень", "Листопад", "Грудень"];
-
-// Порядок місяців за "холодністю" відносно середини зими (січень у центрі, далі симетрично в обидва боки).
-// Перші N місяців цього списку — опалювальний сезон заданої тривалості N.
-const HEATING_PRIORITY_ORDER = [0, 11, 1, 10, 2, 9, 3, 8, 4, 7, 5, 6];
-
-function isHeatingMonth(monthIndex: number, seasonLength: number) {
-    return HEATING_PRIORITY_ORDER.slice(0, seasonLength).includes(monthIndex);
-}
-
-function pluralizeMonths(n: number) {
-    const mod10 = n % 10;
-    const mod100 = n % 100;
-    if (mod10 === 1 && mod100 !== 11) return "місяць";
-    if ([2, 3, 4].includes(mod10) && ![12, 13, 14].includes(mod100)) return "місяці";
-    return "місяців";
-}
-
-const faqs = [
-    {
-        q: "Як точно розрахувати вартість оренди квартири на місяць?",
-        a: "Щоб отримати точну суму, додайте до вказаної в оголошенні ціни оренди витрати на комунальні послуги (світло, вода, газ, опалення), обслуговування будинку (ЖЕК/ОСББ) та інтернет. Наш калькулятор автоматично підсумовує ці параметри, показуючи реальне навантаження на ваш бюджет.",
-    },
-    {
-        q: "Скільки грошей потрібно мати при заселенні в квартиру?",
-        a: "Зазвичай у перший день підписання договору необхідно сплатити вартість першого місяця оренди, страхову заставу (депозит, який найчастіше дорівнює ціні одного місяця) та комісію рієлтора (якщо об'єкт здається через посередника — зазвичай 50% або 100%). Калькулятор виводить цю фінальну суму в блоці «Потрібно мати».",
-    },
-    {
-        q: "Навіщо потрібна страхова застава (депозит) і чи повертається вона?",
-        a: "Страхова застава захищає власника від можливих матеріальних збитків, пошкодження техніки чи меблів, або раптового з'їзду мешканців без попередження за місяць. Ці гроші зазвичай зберігаються у власника до кінця терміну оренди і повертаються вам повністю під час виїзду, якщо майно в порядку — точні умови повернення варто прописати в договорі.",
-    },
-    {
-        q: "Чому комунальні послуги взимку та влітку так сильно відрізняються?",
-        a: "Головна причина — опалення, яке в зимовий період може становити від 1500 до 4500+ грн залежно від площі квартири, типу будинку (старий фонд чи новобудова) та наявності лічильника на тепло. Також влітку витрати на електроенергію можуть зростати через активну роботу кондиціонерів.",
-    },
-    {
-        q: "Хто має платити за обслуговування будинку (ОСББ/ЖЕК) та капітальний ремонт?",
-        a: "За типовою практикою в Україні поточні витрати (ОСББ, консьєрж, вивіз сміття, прибирання території) як правило оплачує орендар, оскільки він безпосередньо користується цими послугами. Внески у фонд капітального ремонту будинку чи заміну ліфтів найчастіше несе власник квартири. Але це не універсальне правило — остаточний розподіл витрат завжди варто чітко прописати в договорі оренди.",
-    },
-    {
-        q: "Як зафіксувати ціну оренди в договору, щоб її не підняли через місяць?",
-        a: "У договору оренди обов'язково має бути пункт про те, що зазначена вартість є фіксованою на певний термін (зазвичай на 6 або 11 місяців). Також пропишіть умову, що зміна вартості можлива лише за згодою сторін і з письмовим попередженням не менше ніж за 30 днів.",
-    },
-    {
-        q: "Що робити, якщо в орендованій квартирі зламався холодильник чи пральна машина?",
-        a: "Якщо поломка сталася через природний знос техніки (вона була стара або вийшла з ладу плата), ремонт або заміну зазвичай оплачує власник. Якщо ж поломка сталася з вини орендаря (наприклад, механічне пошкодження), ремонт, як правило, здійснюється за кошт мешканця. У будь-якому разі рішення краще фіксувати письмово, а стан техніки — в акті прийому-передачі.",
-    },
-    {
-        q: "Чи входять лічильники у фіксовану вартість комунальних послуг?",
-        a: "Ні, показники лічильників (світло, холодна та гаряча вода, газ) розраховуються щомісяця індивідуально на основі вашого фактичного споживання. Дані у калькуляторі є середньостатистичними для швидкого планування, але їх варто коригувати під свої звички.",
-    },
-    {
-        q: "Як перевірити реальні витрати на комуналку перед підписанням договору?",
-        a: "Найкращий спосіб — попросити власника квартири показати оригінальні квитанції за минулий рік. Подивіться платіжку за січень (пік опалювального сезону) та за будь-який літній місяць. Це застрахує вас від прихованих боргів та занадто високих тарифів.",
-    },
-];
-
-function fmt(n: number) {
-    return new Intl.NumberFormat("uk-UA").format(Math.round(n));
-}
-
-function FaqItem({ item, index }: { item: typeof faqs[0]; index: number }) {
-    const [open, setOpen] = useState(false);
-
-    const handleToggle = () => {
-        const nextState = !open;
-        setOpen(nextState);
-
-        if (nextState) {
-            gTag.event({
-                action: "faq_open",
-                category: "calculator_page",
-                label: item.q
-            });
-        }
-    };
-
-    return (
-        <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.4, delay: index * 0.05 }}
-            className={`border rounded-xl overflow-hidden transition-colors duration-200 ${
-                open ? "border-orange-500/30 bg-orange-500/[0.04]" : "border-white/[0.06] bg-white/[0.02] hover:border-white/10"
-            }`}
-        >
-            <button
-                onClick={handleToggle}
-                className="w-full flex items-center justify-between gap-4 px-6 py-5 text-left"
-                aria-expanded={open}
-            >
-                <h3 className={`text-sm font-semibold leading-snug transition-colors ${open ? "text-orange-400" : "text-white"}`} style={{ fontFamily: "'Unbounded', sans-serif", fontSize: "13px" }}>
-                    {item.q}
-                </h3>
-                <span className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-300 ${open ? "bg-orange-500 text-black rotate-45" : "bg-white/[0.06] text-white/40"}`}>
-                    +
-                </span>
-            </button>
-
-            <div
-                className={`transition-all duration-300 ease-in-out overflow-hidden ${
-                    open ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0 pointer-events-none"
-                }`}
-            >
-                <p className="px-6 pb-5 text-xs sm:text-sm text-white/50 leading-relaxed">{item.a}</p>
-            </div>
-        </motion.div>
-    );
-}
-
-function AnimatedNumber({ value, className, style }: { value: number; className?: string; style?: React.CSSProperties }) {
+function AnimatedNumber({ value, className }: { value: number; className?: string }) {
     const [display, setDisplay] = useState(value);
-    const useRefPrev = useRef(value);
+    const prev = useRef(value);
 
     useEffect(() => {
-        const from = useRefPrev.current; const to = value; useRefPrev.current = value;
+        const from = prev.current; const to = value; prev.current = value;
         if (from === to) return;
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setDisplay(to); return; }
         const steps = 12; let i = 0;
         const timer = setInterval(() => {
-            i++; const progress = i / steps; const ease = 1 - Math.pow(1 - progress, 3);
+            i++; const ease = 1 - Math.pow(1 - i / steps, 3);
             setDisplay(Math.round(from + (to - from) * ease));
             if (i >= steps) { clearInterval(timer); setDisplay(to); }
         }, 16);
         return () => clearInterval(timer);
     }, [value]);
 
-    return <span className={className} style={style}>{fmt(display)}</span>;
+    return <span className={className}>{fmt(display)}</span>;
 }
 
-function NumberStepper({
-                           value,
-                           min,
-                           max,
-                           step,
-                           unit,
-                           onChange,
-                           ariaLabel,
-                           inputWidthClass = "w-16",
-                       }: {
-    value: number;
-    min: number;
-    max: number;
-    step: number;
-    unit?: string;
+/**
+ * Числове поле. Мобільна — рядок «назва · число · одиниця», з md — поле з рамкою і підказкою.
+ * Значення в межах [min, max] застосовується одразу, решта — обрізається при виході з поля.
+ */
+function NumberField({
+    id, label, value, min, max, unit, hint, onChange, gaField,
+}: {
+    id: string; label: string; value: number; min: number; max: number; unit: string; hint?: ReactNode;
     onChange: (v: number) => void;
-    ariaLabel: string;
-    inputWidthClass?: string;
+    gaField?: CalcField;
 }) {
-    const [inputValue, setInputValue] = useState(String(value));
+    const [text, setText] = useState(String(value));
+    const first = useRef(true);
 
-    // Синхронізуємо текстове поле, коли значення міняється ззовні (напр. через слайдер)
+    useEffect(() => { setText(String(value)); }, [value]);
+
+    // Аналітика: як раніше для слайдерів — подія через 1 с після зміни
     useEffect(() => {
-        setInputValue(String(value));
-    }, [value]);
-
-    const clamp = (n: number) => Math.min(max, Math.max(min, n));
-
-    const commit = (raw: string) => {
-        let n = Number(raw.replace(/\s/g, "").replace(",", "."));
-        if (Number.isNaN(n)) n = value;
-        n = clamp(n);
-        onChange(n);
-        setInputValue(String(n));
-    };
-
-    const bump = (direction: 1 | -1) => {
-        const n = clamp(value + direction * step);
-        onChange(n);
-        setInputValue(String(n));
-    };
-
-    return (
-        <div className="flex items-center gap-1.5">
-            <button
-                type="button"
-                onClick={() => bump(-1)}
-                disabled={value <= min}
-                aria-label={`Зменшити: ${ariaLabel}`}
-                className="flex items-center justify-center w-6 h-6 rounded-md border border-white/10 bg-white/[0.04] text-white/50 transition-colors hover:border-orange-500/40 hover:bg-orange-500/10 hover:text-orange-400 active:scale-95 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-white/10 disabled:hover:bg-white/[0.04] disabled:hover:text-white/50"
-            >
-                <Minus className="w-3 h-3" strokeWidth={2.5} />
-            </button>
-
-            <input
-                type="text"
-                inputMode="numeric"
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                onBlur={(e) => commit(e.target.value)}
-                onKeyDown={(e) => {
-                    if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-                }}
-                className={`${inputWidthClass} text-center text-base font-bold text-white tabular-nums bg-transparent border-b border-white/10 focus:border-orange-500 outline-none transition-colors`}
-                aria-label={ariaLabel}
-            />
-
-            <button
-                type="button"
-                onClick={() => bump(1)}
-                disabled={value >= max}
-                aria-label={`Збільшити: ${ariaLabel}`}
-                className="flex items-center justify-center w-6 h-6 rounded-md border border-white/10 bg-white/[0.04] text-white/50 transition-colors hover:border-orange-500/40 hover:bg-orange-500/10 hover:text-orange-400 active:scale-95 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-white/10 disabled:hover:bg-white/[0.04] disabled:hover:text-white/50"
-            >
-                <Plus className="w-3 h-3" strokeWidth={2.5} />
-            </button>
-
-            {unit && <span className="text-xs text-white/40 ml-0.5">{unit}</span>}
-        </div>
-    );
-}
-
-function Slider({ field, value, onChange }: { field: SliderField; value: number; onChange: (v: number) => void }) {
-    const pct = ((value - field.min) / (field.max - field.min)) * 100;
-    const isFirstMount = useRef(true);
-
-    useEffect(() => {
-        if (isFirstMount.current) {
-            isFirstMount.current = false;
-            return;
-        }
-
-        const timer = setTimeout(() => {
+        if (!gaField) return;
+        if (first.current) { first.current = false; return; }
+        const t = setTimeout(() => {
             gTag.event({
-                action: `slider_${field.id}_updated`,
+                action: `slider_${gaField.id}_updated`,
                 category: "calculator_page",
-                label: `${field.label}: ${value} ${field.unit}`,
-                value: value
+                label: `${gaField.label}: ${value} ${gaField.unit}`,
+                value,
             });
         }, 1000);
+        return () => clearTimeout(t);
+    }, [value, gaField]);
 
-        return () => clearTimeout(timer);
-    }, [value, field.id, field.label, field.unit]);
+    const parse = (raw: string) => Number(raw.replace(/\s/g, "").replace(",", "."));
+    const clamp = (n: number) => Math.min(max, Math.max(min, n));
 
     return (
-        <div className="space-y-1.5 relative select-none">
-            <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
-                <div className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2">
-                    <span className="text-sm font-bold text-white/70">{field.label}</span>
-                    {field.hint && <span className="text-xs text-white/30">{field.hint}</span>}
-                </div>
-                <NumberStepper
-                    value={value}
-                    min={field.min}
-                    max={field.max}
-                    step={field.step}
-                    unit={field.unit}
-                    onChange={onChange}
-                    ariaLabel={field.label}
+        <div className="flex items-center gap-1.5 px-3.5 min-h-[50px] border-t border-[#EEEEF2] first:border-t-0
+                        md:border-0 md:p-0 md:min-h-0 md:min-w-0 md:grid md:grid-cols-[minmax(0,1fr)] md:gap-1.5">
+            <label htmlFor={id} className="flex-1 py-2 text-base font-medium md:flex-none md:py-0 md:self-end md:text-[15px]">{label}</label>
+            <div className="flex items-center w-[136px] h-11 shrink-0 rounded-[10px] bg-page-mobile border border-transparent px-2.5 focus-within:border-accent focus-within:bg-surface cursor-text
+                            md:w-auto md:h-12 md:border-line-strong md:rounded-btn md:px-3.5 md:bg-surface">
+                <input
+                    id={id}
+                    type="text"
+                    inputMode="numeric"
+                    value={text}
+                    onChange={(e) => {
+                        setText(e.target.value);
+                        const n = parse(e.target.value);
+                        if (!Number.isNaN(n) && n >= min && n <= max) onChange(n);
+                    }}
+                    onBlur={() => {
+                        let n = parse(text);
+                        if (Number.isNaN(n)) n = value;
+                        n = clamp(n);
+                        onChange(n);
+                        setText(String(n));
+                    }}
+                    onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="flex-1 min-w-0 h-full bg-transparent text-right font-bold text-base tabular-nums text-ink outline-none
+                               md:w-auto md:flex-1 md:min-w-0 md:text-left md:font-normal md:text-[17px] md:focus-visible:outline-none"
                 />
+                <span className="pl-1.5 text-[15px] text-subtle md:pl-2">{unit}</span>
             </div>
-            <div className="relative py-2 group cursor-pointer">
-                <div className="h-2 rounded-full bg-white/[0.06] w-full overflow-hidden relative">
-                    <div className="absolute left-0 top-0 h-full rounded-full bg-gradient-to-r from-orange-600 to-orange-400" style={{ width: `${pct}%` }} />
-                </div>
-                <input type="range" min={field.min} max={field.max} step={field.step} value={value} onChange={e => onChange(Number(e.target.value))} className="absolute inset-0 w-full opacity-0 cursor-pointer h-full z-10" style={{ WebkitAppearance: "none" }} />
-                <div className="absolute top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white shadow-[0_0_0_3px_rgba(249,115,22,0.5)] pointer-events-none z-0 transition-transform duration-100 group-hover:scale-110" style={{ left: `calc(${pct}% - 10px)` }} />
-            </div>
+            {hint && <span className="hidden md:block text-[13px] text-subtle">{hint}</span>}
         </div>
     );
 }
 
-function ToggleGroup<T extends number>({ options, value, onChange, fieldType }: { options: { label: string; value: T }[]; value: T; onChange: (v: T) => void, fieldType: "deposit" | "agent_fee" }) {
-    const handleToggleChange = (optValue: T, optLabel: string) => {
-        onChange(optValue);
-        gTag.event({
-            action: `change_${fieldType}`,
-            category: "calculator_page",
-            label: optLabel,
-            value: Number(optValue)
-        });
+/** Вибір з варіантів: мобільна — сегментований перемикач, з md — чипи. */
+function Choice<T extends string | number>({
+    label, options, value, onPick,
+}: {
+    label: string;
+    options: { label: string; value: T }[];
+    value: T;
+    onPick: (v: T, label: string) => void;
+}) {
+    return (
+        <div role="radiogroup" aria-label={label}
+             className="flex bg-[#E4E2E6] rounded-[10px] p-[3px] md:bg-transparent md:p-0 md:gap-2 md:flex-wrap">
+            {options.map((o) => {
+                const on = o.value === value;
+                return (
+                    <button
+                        key={String(o.value)}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => onPick(o.value, o.label)}
+                        className={`flex-1 h-10 rounded-lg text-sm transition-colors
+                                    md:flex-none md:h-11 md:px-[18px] md:rounded-full md:border md:text-[15px] md:font-medium ${
+                            on
+                                ? "bg-surface text-ink font-bold shadow-[0_2px_6px_rgba(0,0,0,0.12)] md:bg-ink md:text-white md:border-ink md:shadow-none"
+                                : "bg-transparent text-[#4A4A5C] font-medium md:bg-surface md:text-ink md:border-line-strong md:hover:border-ink"
+                        }`}
+                    >
+                        {o.label}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
+/** Секція форми: на мобільній — підпис над білим списком, з md — картка із заголовком. */
+function FormSection({ title, children, listClassName = "", className = "" }: { title: string; children: ReactNode; listClassName?: string; className?: string }) {
+    return (
+        <section className={`${className} flex flex-col gap-2 md:gap-5 md:bg-surface md:border md:border-line md:rounded-card md:p-7`}>
+            <h2 className="m-0 px-1.5 text-[13px] font-bold uppercase tracking-[0.04em] text-subtle
+                           md:px-0 md:text-xl md:normal-case md:tracking-normal md:text-ink">
+                {title}
+            </h2>
+            <div className={listClassName}>{children}</div>
+        </section>
+    );
+}
+
+function FaqItem({ item }: { item: typeof faqs[0] }) {
+    const [open, setOpen] = useState(false);
+    const uid = useId();
+
+    const toggle = () => {
+        const next = !open;
+        setOpen(next);
+        if (next) gTag.event({ action: "faq_open", category: "calculator_page", label: item.q });
     };
 
     return (
-        <div className="flex gap-2">
-            {options.map(opt => (
-                <button key={opt.value} onClick={() => handleToggleChange(opt.value, opt.label)} className={`flex-1 text-xs sm:text-sm font-bold py-3 px-2 rounded-xl border transition-all duration-150 ${value === opt.value ? "bg-orange-500/15 border-orange-500/40 text-orange-400" : "border-white/[0.07] text-white/40 hover:text-white/60"}`}>
-                    {opt.label}
+        <div className="bg-surface border border-line rounded-2xl">
+            <h3 className="m-0">
+                <button
+                    type="button"
+                    onClick={toggle}
+                    aria-expanded={open}
+                    aria-controls={`${uid}-a`}
+                    className="w-full min-h-[58px] px-5 py-3.5 flex justify-between items-center gap-4 text-left text-base md:text-[17px] font-medium text-ink rounded-2xl"
+                >
+                    <span>{item.q}</span>
+                    <span aria-hidden="true" className="text-[22px] text-subtle shrink-0">{open ? "−" : "+"}</span>
                 </button>
-            ))}
+            </h3>
+            {/* Відповідь завжди в DOM, як і раніше (текст для пошуковиків) */}
+            <div id={`${uid}-a`} hidden={!open} className="px-5 pb-[18px] text-base leading-[1.6] text-muted">
+                <p className="m-0">{item.a}</p>
+            </div>
         </div>
     );
 }
 
-function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-    return <div className={`rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 ${className}`}>{children}</div>;
-}
-
-function SectionLabel({ children }: { children: React.ReactNode }) {
-    return <p className="text-xs font-bold tracking-wider text-white/30 uppercase mb-3">{children}</p>;
-}
+/* ───────────────────────── сторінка ───────────────────────── */
 
 export default function RentalCalculatorClient({ initialPosts }: { initialPosts: BlogPost[] }) {
     const [values, setValues] = useState<Record<string, number>>(Object.fromEntries(FIELDS.map(f => [f.id, f.defaultValue])));
@@ -362,533 +219,374 @@ export default function RentalCalculatorClient({ initialPosts }: { initialPosts:
     const [rentalMonths, setRentalMonths] = useState(12);
 
     // Поточний місяць визначаємо лише після монтування (на сервері дата рендеру може відрізнятись від дати клієнта).
-    // До монтування використовуємо липень — він гарантовано поза опалювальним сезоном за будь-якої його тривалості (макс. 8 міс.),
-    // тож перший клієнтський рендер збігається із серверним і не викликає гідратаційного мерехтіння.
+    // До монтування — липень: він поза опалювальним сезоном за будь-якої його тривалості (макс. 8 міс.).
     const [currentMonthIndex, setCurrentMonthIndex] = useState(6);
-    useEffect(() => {
-        setCurrentMonthIndex(new Date().getMonth());
-    }, []);
+    useEffect(() => { setCurrentMonthIndex(new Date().getMonth()); }, []);
 
     const heatingValue = values.heating;
     const monthlyBase = FIELDS.filter(f => f.id !== "heating").reduce((sum, f) => sum + values[f.id], 0);
-    // Чи опалюється поточний місяць — визначається автоматично з дати та тривалості сезону, вручну проставляти не треба
+    // Чи опалюється поточний місяць — визначається автоматично з дати та тривалості сезону
     const isHeatingNow = isHeatingMonth(currentMonthIndex, heatingSeasonMonths);
     const monthly = monthlyBase + (isHeatingNow ? heatingValue : 0);
-    const deposit  = values.rent * depositMul;
+    const deposit = values.rent * depositMul;
     const effectiveAgentFeeRatio = isCustomAgentFee ? customAgentFeePct / 100 : agentFee;
-    const agent    = values.rent * effectiveAgentFeeRatio;
-    const moveIn   = deposit + agent + values.rent;
-    const overpay  = monthly - values.rent;
+    const agent = values.rent * effectiveAgentFeeRatio;
+    const moveIn = deposit + agent + values.rent;
+    const overpay = monthly - values.rent;
     const overpayPct = values.rent > 0 ? ((overpay / values.rent) * 100).toFixed(0) : "0";
 
-    // Розкладаємо обраний період оренди на конкретні календарні місяці, починаючи з поточного,
-    // і рахуємо, скільки з них насправді потраплять в опалювальний сезон
+    // Обраний період оренди — конкретні календарні місяці від поточного; скільки з них в опалювальному сезоні
     const monthsInPeriod = Array.from({ length: rentalMonths }, (_, i) => (currentMonthIndex + i) % 12);
     const heatingMonthsInPeriod = monthsInPeriod.filter(m => isHeatingMonth(m, heatingSeasonMonths)).length;
     const periodRecurring = monthlyBase * rentalMonths + heatingValue * heatingMonthsInPeriod;
     const periodTotal = periodRecurring + moveIn;
+    // Середній платіж за обраний період — для оцінки навантаження на дохід
+    const avgMonthly = rentalMonths > 0 ? periodRecurring / rentalMonths : monthly;
 
+    // 12 місяців від поточного — для графіка платежів
+    const yearMonths = Array.from({ length: 12 }, (_, i) => {
+        const month = (currentMonthIndex + i) % 12;
+        const heating = isHeatingMonth(month, heatingSeasonMonths) && heatingValue > 0;
+        return { month, heating, cost: monthlyBase + (heating ? heatingValue : 0) };
+    });
+
+    // Деталізація: опалення показується, лише коли зараз сезон (як і раніше)
     const segments = FIELDS
         .filter(f => f.id !== "heating" || isHeatingNow)
-        .map((f, i) => ({
-            id: f.id,
-            label: f.label,
-            value: values[f.id],
-            pct: monthly > 0 ? (values[f.id] / monthly) * 100 : 0,
-            color: SEGMENT_COLORS[i % SEGMENT_COLORS.length],
-        }));
+        .map(f => ({ id: f.id, label: f.label, value: values[f.id] }));
 
-    const moveInRows: MoveInRow[] = [
+    const moveInRows = [
         { label: "Перший місяць", val: values.rent },
         { label: "Застава", val: deposit },
-        { label: "Комісія рієлтора", val: agent }
+        { label: "Комісія рієлтора", val: agent },
     ];
 
-    const handleAgentFeePreset = (v: number) => {
-        setIsCustomAgentFee(false);
-        setAgentFee(v);
+    const setField = (id: string) => (v: number) => setValues(prev => ({ ...prev, [id]: v }));
+
+    const pickDeposit = (v: number, label: string) => {
+        setDepositMul(v);
+        gTag.event({ action: "change_deposit", category: "calculator_page", label, value: v });
     };
 
-    const handleCustomAgentFeeToggle = () => {
-        setIsCustomAgentFee(true);
-        gTag.event({
-            action: "change_agent_fee",
-            category: "calculator_page",
-            label: "Своя %",
-            value: customAgentFeePct
-        });
+    const pickAgentFee = (v: number | "custom", label: string) => {
+        if (v === "custom") {
+            setIsCustomAgentFee(true);
+            gTag.event({ action: "change_agent_fee", category: "calculator_page", label: "Своя %", value: customAgentFeePct });
+            return;
+        }
+        setIsCustomAgentFee(false);
+        setAgentFee(v);
+        gTag.event({ action: "change_agent_fee", category: "calculator_page", label, value: v });
     };
 
     const handleDownloadPDF = async () => {
         if (isGenerating) return;
         setIsGenerating(true);
         setPdfError(null);
-
-        gTag.event({
-            action: "export_pdf_click",
-            category: "calculator_page",
-            label: `Rent total monthly: ${monthly} UAH`,
-            value: monthly
-        });
+        gTag.event({ action: "export_pdf_click", category: "calculator_page", label: `Rent total monthly: ${monthly} UAH`, value: monthly });
 
         try {
-            // Безпечний динамічний імпорт jspdf для уникнення проблем із SSR
-            const { jsPDF } = await import("jspdf");
-
-            const doc = new jsPDF({
-                orientation: "portrait",
-                unit: "mm",
-                format: "a4",
+            await generatePdfReport({
+                values, monthly, overpay, overpayPct, heatingSeasonMonths, isHeatingNow,
+                isCustomAgentFee, customAgentFeePct, agentFee, depositMul, deposit, agent, moveIn,
+                rentalMonths, currentMonthIndex, heatingMonthsInPeriod, periodRecurring, periodTotal,
             });
-
-            const dateStr = new Date().toLocaleDateString("uk-UA");
-
-            // Шрифт вантажимо з мережі лише один раз за сесію, далі використовуємо кеш
-            if (!cachedFontBase64) {
-                const response = await fetch("/fonts/Roboto-Regular.ttf");
-                if (!response.ok) {
-                    throw new Error("FONT_NOT_FOUND");
-                }
-                const blob = await response.blob();
-
-                const reader = new FileReader();
-                await new Promise<void>((resolve, reject) => {
-                    reader.onloadend = () => resolve();
-                    reader.onerror = () => reject(new Error("FONT_READ_FAILED"));
-                    reader.readAsDataURL(blob);
-                });
-
-                cachedFontBase64 = (reader.result as string).split(",")[1];
-            }
-
-            doc.addFileToVFS("Roboto-Regular.ttf", cachedFontBase64);
-            doc.addFont("Roboto-Regular.ttf", "Roboto", "normal");
-            doc.setFont("Roboto", "normal");
-
-            doc.setFillColor(249, 115, 22);
-            doc.rect(0, 0, 210, 35, "F");
-
-            doc.setTextColor(255, 255, 255);
-            doc.setFontSize(16);
-            doc.text("FOXFLAT : РОЗРАХУНОК ВАРТОСТІ ОРЕНДИ", 15, 15);
-
-            doc.setFontSize(10);
-            doc.text(`Дата генерації: ${dateStr} | Telegram: @FoxFlat_bot`, 15, 25);
-
-            doc.setFillColor(245, 245, 245);
-            doc.rect(15, 45, 180, 25, "F");
-
-            doc.setTextColor(0, 0, 0);
-            doc.setFontSize(11);
-            doc.text("РЕАЛЬНА ВАРТІСТЬ НА МІСЯЦЬ:", 20, 53);
-            doc.setFontSize(16);
-            doc.setTextColor(249, 115, 22);
-            doc.text(`${fmt(monthly)} грн / міс.`, 20, 63);
-
-            doc.setFontSize(10);
-            doc.setTextColor(100, 100, 100);
-            doc.text(`+${overpayPct}% до ціни з оголошення (+${fmt(overpay)} грн)`, 120, 60);
-
-            doc.setTextColor(0, 0, 0);
-            doc.setFontSize(13);
-            doc.text("1. Щомісячні витрати (деталізація):", 15, 85);
-
-            doc.setFontSize(10);
-            let currentY = 95;
-
-            FIELDS.forEach(f => {
-                doc.setDrawColor(230, 230, 230);
-                doc.line(15, currentY + 2, 195, currentY + 2);
-
-                const label = f.id === "heating"
-                    ? `${f.label} (сезон ~${heatingSeasonMonths} міс/рік${isHeatingNow ? ", враховано в сумі зараз" : ", зараз не в сумі"})`
-                    : f.label;
-
-                doc.text(label, 15, currentY);
-                doc.text(`${fmt(values[f.id])} грн`, 165, currentY);
-                currentY += 10;
-            });
-
-            currentY += 5;
-            doc.setFontSize(13);
-            doc.text("2. Витрати при заселенні (одноразово):", 15, currentY);
-            currentY += 10;
-
-            doc.setFontSize(10);
-
-            const agentFeeLabel = isCustomAgentFee ? `${customAgentFeePct}%` : `${agentFee * 100}%`;
-            const moveInRowsPdf = [
-                ["Перший місяць (оренда)", values.rent],
-                [`Застава (депозит х${depositMul})`, deposit],
-                [`Комісія рієлтора (${agentFeeLabel})`, agent]
-            ];
-
-            moveInRowsPdf.forEach(([lbl, val]) => {
-                doc.setDrawColor(230, 230, 230);
-                doc.line(15, currentY + 2, 195, currentY + 2);
-                doc.text(lbl as string, 15, currentY);
-                doc.text(`${fmt(val as number)} грн`, 165, currentY);
-                currentY += 10;
-            });
-
-            doc.setFillColor(254, 242, 242);
-            doc.rect(15, currentY - 5, 180, 12, "F");
-            doc.text("РАЗОМ ДЛЯ ЗАСЕЛЕННЯ:", 20, currentY + 2);
-            doc.text(`${fmt(moveIn)} грн`, 165, currentY + 2);
-
-            currentY += 20;
-            doc.setFontSize(13);
-            doc.text(`3. Розрахунок на ${rentalMonths} ${pluralizeMonths(rentalMonths)} оренди (від ${MONTH_NAMES[currentMonthIndex]}):`, 15, currentY);
-            currentY += 10;
-
-            doc.setFontSize(10);
-            doc.text(`Оренда + комуналка за період (опалення враховано за ${heatingMonthsInPeriod} з ${rentalMonths} міс.):`, 15, currentY);
-            doc.text(`${fmt(periodRecurring)} грн`, 165, currentY);
-            currentY += 8;
-
-            doc.text("ПОВНА ВАРТІСТЬ ЗА ПЕРІОД (з урахуванням заселення):", 15, currentY);
-            doc.text(`${fmt(periodTotal)} грн`, 165, currentY);
-
-            doc.setDrawColor(249, 115, 22);
-            doc.setLineWidth(0.5);
-            doc.line(15, 272, 195, 272);
-            doc.setFontSize(9);
-            doc.setTextColor(120, 120, 120);
-            doc.text("Пошук свіжих оголошень про оренду квартир на foxflat.com.ua", 15, 280);
-
-            doc.save(`foxflat-zvit-${values.rent}uan.pdf`);
-
-            gTag.event({
-                action: "export_pdf_success",
-                category: "calculator_page",
-                label: `File generated successfully`
-            });
+            gTag.event({ action: "export_pdf_success", category: "calculator_page", label: "File generated successfully" });
         } catch (error) {
             console.error("Помилка генерації PDF:", error);
-
             const message = error instanceof Error ? error.message : "UNKNOWN";
             setPdfError(
                 message === "FONT_NOT_FOUND" || message === "FONT_READ_FAILED"
                     ? "Не вдалося завантажити шрифт для звіту. Спробуйте оновити сторінку та повторити ще раз."
                     : "Не вдалося сформувати PDF. Спробуйте, будь ласка, ще раз за хвилину."
             );
-
-            gTag.event({
-                action: "export_pdf_error",
-                category: "calculator_page",
-                label: message
-            });
+            gTag.event({ action: "export_pdf_error", category: "calculator_page", label: message });
         } finally {
             setIsGenerating(false);
         }
     };
 
-    const fadeIn = (delay = 0) => ({
-        initial: { opacity: 0, y: 20 },
-        animate: { opacity: 1, y: 0 },
-        transition: { duration: 0.4, delay },
-    });
+    const agentValue: number | "custom" = isCustomAgentFee ? "custom" : agentFee;
 
     return (
-        <main className="relative min-h-screen bg-black text-white overflow-hidden">
+        <main className="relative w-full text-ink">
             <HeaderFoxFlat />
-            <div className="h-14" />
 
-            <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
-                <div className="absolute left-1/2 top-[-5%] h-[600px] w-[700px] -translate-x-1/2 rounded-full bg-orange-500/10 blur-3xl" />
-            </div>
+            <div className="max-w-container mx-auto px-4 md:px-6 pt-4 md:pt-7 pb-14 md:pb-[72px] flex flex-col gap-6 md:gap-7">
+                <Breadcrumbs items={[{ name: "Головна", href: "/" }, { name: "Калькулятор оренди" }]} />
 
-            <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-12">
-                <motion.p {...fadeIn(0)} className="text-center text-xs font-bold tracking-widest text-orange-500 uppercase mb-2">Інструменти</motion.p>
-                <motion.h1 {...fadeIn(0.05)} className="text-center font-black mb-2 leading-tight" style={{ fontFamily: "'Unbounded', sans-serif", fontSize: "clamp(24px, 3.5vw, 38px)", letterSpacing: "-1px" }}>
-                    Калькулятор вартості оренди квартири
-                </motion.h1>
-                <motion.p {...fadeIn(0.1)} className="text-center text-white/50 text-sm max-w-md mx-auto mb-8 leading-relaxed">
-                    Дізнайтесь реальну суму витрат — не лише ціну з оголошення, а всі додаткові платежі.
-                </motion.p>
+                <div className="flex flex-col gap-2.5 max-w-[720px]">
+                    <h1 className="m-0 text-[28px] md:text-[40px] leading-[1.15] font-bold tracking-[-0.01em]">
+                        Калькулятор вартості оренди квартири
+                    </h1>
+                    <p className="m-0 text-base md:text-lg leading-[1.6] text-muted">
+                        Дізнайтесь реальну суму витрат — не лише ціну з оголошення, а всі додаткові платежі.
+                    </p>
+                </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-8">
-                    {/* ЛІВА ПАНЕЛЬ */}
-                    <motion.div initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4, delay: 0.15 }} className="lg:col-span-3 space-y-4">
-                        <Card>
-                            <SectionLabel>Щомісячні витрати</SectionLabel>
-                            <div className="space-y-3.5">
-                                {FIELDS.map(f => (
-                                    <div key={f.id}>
-                                        <Slider field={f} value={values[f.id]} onChange={v => setValues(prev => ({ ...prev, [f.id]: v }))} />
-                                        {f.id === "heating" && (
-                                            <div className="mt-2.5 space-y-2.5 rounded-xl border border-white/[0.05] bg-white/[0.02] p-3">
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <span className="text-xs text-white/50">Тривалість опалювального сезону</span>
-                                                    <NumberStepper
-                                                        value={heatingSeasonMonths}
-                                                        min={3}
-                                                        max={8}
-                                                        step={1}
-                                                        unit={`${pluralizeMonths(heatingSeasonMonths)}/рік`}
-                                                        onChange={setHeatingSeasonMonths}
-                                                        ariaLabel="Тривалість опалювального сезону в місяцях"
-                                                        inputWidthClass="w-6"
-                                                    />
-                                                </div>
-                                                <p className="text-[11px] text-white/25 leading-relaxed">
-                                                    {isHeatingNow
-                                                        ? `Зараз (${MONTH_NAMES[currentMonthIndex]}) опалювальний сезон — ця сума вже входить у щомісячну вартість вище.`
-                                                        : `Зараз (${MONTH_NAMES[currentMonthIndex]}) не опалювальний сезон — ця сума не входить у щомісячну вартість вище, але буде додана в розрахунок періоду оренди нижче, якщо він захопить холодні місяці.`}
-                                                    {" "}Визначається автоматично за поточним місяцем.
-                                                </p>
-                                                {heatingValue === 0 && (
-                                                    <p className="text-[11px] text-orange-400/70 leading-relaxed">
-                                                        ⚠ Сума опалення зараз 0 грн — тривалість сезону вище ні на що не вплине, поки не вкажете суму рахунку на слайдері опалення.
-                                                    </p>
-                                                )}
-                                            </div>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
-                        </Card>
+                {/* Мобільна: результат → форма → бот. З lg: форма зліва, результат і бот справа. */}
+                <div className="grid gap-5 md:gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] lg:items-start">
 
-                        <Card>
-                            <SectionLabel>Витрати при заселенні</SectionLabel>
-                            <div className="space-y-4">
-                                <div className="space-y-1.5">
-                                    <div className="flex items-baseline justify-between"><span className="text-xs font-bold text-white/60">Застава (депозит)</span><span className="text-sm font-bold text-white">{fmt(deposit)} грн</span></div>
-                                    <ToggleGroup options={DEPOSIT_MULTIPLIER} value={depositMul} onChange={setDepositMul} fieldType="deposit" />
+                    {/* ── Результат ── */}
+                    <aside aria-label="Результат" className="order-2 lg:order-none lg:col-start-2 lg:row-start-1 bg-surface border border-line rounded-[22px] md:rounded-card shadow-card p-[18px] md:p-7 flex flex-col gap-[18px]">
+                        <div className="flex flex-col gap-1.5" aria-live="polite">
+                            <span className="text-xs md:text-[15px] font-bold md:font-normal uppercase md:normal-case tracking-[0.06em] md:tracking-normal text-accent-text md:text-muted">
+                                Реальна вартість на місяць
+                            </span>
+                            <span className="text-[38px] md:text-[44px] font-bold tracking-[-0.01em] leading-tight tabular-nums">
+                                <AnimatedNumber value={monthly} /> грн
+                            </span>
+                            <span className="self-start text-sm font-medium text-accent-text bg-peach-tint rounded-full px-2.5 py-1">
+                                +{overpayPct}% до ціни з оголошення (+{fmt(overpay)} грн/міс)
+                            </span>
+                        </div>
+
+                        {/* Структура витрат — смуга (мобільна) */}
+                        <div aria-hidden="true" className="md:hidden flex h-2.5 rounded-[5px] overflow-hidden">
+                            {segments.filter(s => s.value > 0).map(s => (
+                                <span key={s.id} style={{ flex: s.value, background: SPLIT_COLORS[s.id] }} />
+                            ))}
+                        </div>
+
+                        <dl className="m-0 flex flex-col border-t border-line">
+                            {segments.map(s => (
+                                <div key={s.id} className="flex justify-between gap-3 py-2.5 border-b border-[#F3F0EE] text-[15px]">
+                                    <dt className="text-muted">{s.label}</dt>
+                                    <dd className="m-0 font-medium tabular-nums">{fmt(s.value)} грн</dd>
                                 </div>
-                                <div className="space-y-1.5">
-                                    <div className="flex items-baseline justify-between"><span className="text-xs font-bold text-white/60">Комісія рієлтора</span><span className="text-sm font-bold text-white">{fmt(agent)} грн</span></div>
-                                    <div className="flex gap-2">
-                                        {AGENT_FEE.map(opt => (
-                                            <button
-                                                key={opt.value}
-                                                onClick={() => handleAgentFeePreset(opt.value)}
-                                                className={`flex-1 text-xs sm:text-sm font-bold py-3 px-2 rounded-xl border transition-all duration-150 ${!isCustomAgentFee && agentFee === opt.value ? "bg-orange-500/15 border-orange-500/40 text-orange-400" : "border-white/[0.07] text-white/40 hover:text-white/60"}`}
-                                            >
-                                                {opt.label}
-                                            </button>
-                                        ))}
-                                        <button
-                                            onClick={handleCustomAgentFeeToggle}
-                                            className={`flex-1 text-xs sm:text-sm font-bold py-3 px-2 rounded-xl border transition-all duration-150 ${isCustomAgentFee ? "bg-orange-500/15 border-orange-500/40 text-orange-400" : "border-white/[0.07] text-white/40 hover:text-white/60"}`}
-                                        >
-                                            Своя %
-                                        </button>
-                                    </div>
-                                    {isCustomAgentFee && (
-                                        <div className="pt-1">
-                                            <NumberStepper
-                                                value={customAgentFeePct}
-                                                min={0}
-                                                max={100}
-                                                step={5}
-                                                unit="% від орендної плати"
-                                                onChange={setCustomAgentFeePct}
-                                                ariaLabel="Своя комісія рієлтора, відсоток"
-                                                inputWidthClass="w-12"
-                                            />
-                                        </div>
-                                    )}
-                                </div>
+                            ))}
+                            <div className="flex justify-between gap-3 py-2.5 text-[15px]">
+                                <dt className="font-bold">Разом / місяць</dt>
+                                <dd className="m-0 font-bold text-accent-text tabular-nums">{fmt(monthly)} грн</dd>
                             </div>
-                        </Card>
-                    </motion.div>
+                        </dl>
 
-                    {/* ПРАВА ПАНЕЛЬ */}
-                    <motion.div initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4, delay: 0.2 }} className="lg:col-span-2 space-y-4">
-                        <div className="relative rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-4 overflow-hidden">
-                            <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                                <div>
-                                    <p className="text-xs font-bold tracking-wider text-orange-500/80 uppercase mb-1">Реальна вартість на місяць</p>
-                                    <div className="flex items-baseline gap-2 mb-1">
-                                        <AnimatedNumber value={monthly} className="font-black text-white leading-none tabular-nums" style={{ fontFamily: "'Unbounded', sans-serif", fontSize: "clamp(32px, 5vw, 46px)" }} />
-                                        <span className="text-base text-white/40 font-bold">грн</span>
-                                    </div>
-                                    <p className="text-xs font-medium text-orange-400/80">+{overpayPct}% до ціни з оголошення (+{fmt(overpay)} грн/міс)</p>
-                                </div>
-                                <button onClick={handleDownloadPDF} disabled={isGenerating} className={`sm:self-center flex items-center justify-center gap-2 p-3.5 rounded-xl bg-orange-500 text-black hover:bg-transparent hover:text-orange-500 border-2 border-orange-500 transition-all shrink-0 text-xs font-bold ${isGenerating ? "opacity-60 cursor-not-allowed" : ""}`}>
-                                    <span>{isGenerating ? "Формування..." : "Експорт у PDF"}</span>
-                                </button>
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="bg-page rounded-[14px] p-3.5 flex flex-col justify-between gap-1">
+                                <span className="text-[13px] text-muted">Потрібно мати</span>
+                                <span className="text-lg md:text-xl font-bold tabular-nums"><AnimatedNumber value={moveIn} /> грн</span>
                             </div>
-                            {pdfError && (
-                                <p className="relative mt-3 text-xs text-red-400 leading-relaxed">
-                                    {pdfError}
+                            <div className="bg-page rounded-[14px] p-3.5 flex flex-col justify-between gap-1">
+                                <span className="text-[13px] text-muted">Повна сума з заселенням</span>
+                                <span className="text-lg md:text-xl font-bold tabular-nums"><AnimatedNumber value={periodTotal} /> грн</span>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-col gap-1 text-[15px]">
+                            <div className="flex justify-between gap-3">
+                                <span className="text-muted">Сума за {rentalMonths} {pluralizeMonths(rentalMonths)}</span>
+                                <span className="font-medium tabular-nums"><AnimatedNumber value={periodRecurring} /> грн</span>
+                            </div>
+                            <p className="m-0 text-[13px] text-subtle">
+                                Період від {MONTH_NAMES[currentMonthIndex]?.toLowerCase()}
+                                {heatingMonthsInPeriod > 0
+                                    ? ` · опалення враховано за ${heatingMonthsInPeriod} з ${rentalMonths} ${pluralizeMonths(rentalMonths)}`
+                                    : " · опалювальний сезон у цей період не потрапляє"}
+                            </p>
+                        </div>
+
+                        <button type="button" onClick={handleDownloadPDF} disabled={isGenerating} className={buttonClass("secondary", "md", "w-full h-12 font-medium")}>
+                            {isGenerating ? "Формування..." : "Експорт у PDF"}
+                        </button>
+                        {pdfError && <p role="alert" className="m-0 -mt-2 text-sm text-[#B42318] leading-relaxed">{pdfError}</p>}
+                    </aside>
+
+                    {/* ── Форма ── */}
+                    <div className="contents lg:flex lg:col-start-1 lg:row-start-1 lg:row-span-2 flex-col gap-5">
+                        <FormSection
+                            className="order-1 lg:order-none"
+                            title="Щомісячні витрати"
+                            listClassName="bg-surface rounded-2xl overflow-hidden md:bg-transparent md:rounded-none md:overflow-visible
+                                           md:grid md:grid-cols-[repeat(auto-fit,minmax(200px,1fr))] md:gap-x-5 md:gap-y-[18px]
+                                           md:[&>*]:row-span-3 md:[&>*]:grid-rows-subgrid"
+                        >
+                            {FIELDS.map(f => (
+                                <NumberField
+                                    key={f.id}
+                                    id={`calc-${f.id}`}
+                                    label={f.label}
+                                    value={values[f.id]}
+                                    min={f.min}
+                                    max={f.max}
+                                    unit={f.unit}
+                                    hint={f.hint}
+                                    onChange={setField(f.id)}
+                                    gaField={f}
+                                />
+                            )).flatMap((el, i) =>
+                                // Після «Опалення» — тривалість опалювального сезону
+                                FIELDS[i].id === "heating"
+                                    ? [el, (
+                                        <NumberField
+                                            key="heating-season"
+                                            id="calc-heating-season"
+                                            label="Тривалість опалювального сезону"
+                                            value={heatingSeasonMonths}
+                                            min={3}
+                                            max={8}
+                                            unit="міс/рік"
+                                            onChange={setHeatingSeasonMonths}
+                                        />
+                                    )]
+                                    : [el]
+                            )}
+                        </FormSection>
+
+                        {/* Пояснення про опалювальний сезон — як і раніше */}
+                        <div className="order-1 lg:order-none -mt-2 md:-mt-1 px-1.5 md:px-0 flex flex-col gap-1.5 text-[13px] leading-relaxed text-subtle">
+                            <p className="m-0">
+                                {isHeatingNow
+                                    ? `Зараз (${MONTH_NAMES[currentMonthIndex]}) опалювальний сезон — ця сума вже входить у щомісячну вартість вище.`
+                                    : `Зараз (${MONTH_NAMES[currentMonthIndex]}) не опалювальний сезон — ця сума не входить у щомісячну вартість вище, але буде додана в розрахунок періоду оренди нижче, якщо він захопить холодні місяці.`}
+                                {" "}Визначається автоматично за поточним місяцем.
+                            </p>
+                            {heatingValue === 0 && (
+                                <p className="m-0 text-accent-text">
+                                    ⚠ Сума опалення зараз 0 грн — тривалість сезону вище ні на що не вплине, поки не вкажете суму рахунку на слайдері опалення.
                                 </p>
                             )}
                         </div>
 
-                        <Card>
-                            <SectionLabel>Деталізація</SectionLabel>
-                            <div className="space-y-2.5">
-                                {segments.map(s => (
-                                    <div key={s.id} className="space-y-1">
-                                        <div className="flex justify-between items-baseline"><span className="text-xs text-white/50">{s.label}</span><span className="text-xs font-bold text-white/80 tabular-nums">{fmt(s.value)} грн</span></div>
-                                        <div className="h-1.5 rounded-full bg-white/[0.04] overflow-hidden"><div className={`h-full rounded-full ${s.color}`} style={{ width: `${s.pct}%` }} /></div>
-                                    </div>
-                                ))}
-                                <div className="pt-2 border-t border-white/[0.05] flex justify-between items-baseline">
-                                    <span className="text-xs font-bold text-white/70">Разом / місяць</span>
-                                    <span className="text-sm font-bold text-orange-400 tabular-nums">{fmt(monthly)} грн</span>
-                                </div>
+                        <FormSection className="order-1 lg:order-none" title="Витрати при заселенні" listClassName="flex flex-col gap-5">
+                            <div className="flex flex-col gap-2">
+                                <span className="px-1.5 md:px-0 text-[15px] font-medium">Застава (депозит)</span>
+                                <Choice label="Застава (депозит)" options={DEPOSIT_MULTIPLIER} value={depositMul} onPick={pickDeposit} />
                             </div>
-                        </Card>
 
-                        <Card>
-                            <SectionLabel>При заселенні (одноразово)</SectionLabel>
-                            <div className="space-y-2">
-                                {moveInRows.map((row) => (
-                                    <div key={row.label} className="flex justify-between items-baseline">
-                                        <span className="text-xs text-white/50">{row.label}</span>
-                                        <span className="text-xs font-bold text-white/80 tabular-nums">{fmt(row.val)} грн</span>
+                            <div className="flex flex-col gap-2">
+                                <span className="px-1.5 md:px-0 text-[15px] font-medium">Комісія рієлтора</span>
+                                <Choice<number | "custom">
+                                    label="Комісія рієлтора"
+                                    options={[...AGENT_FEE, { label: "Своя %", value: "custom" }]}
+                                    value={agentValue}
+                                    onPick={pickAgentFee}
+                                />
+                                {isCustomAgentFee && (
+                                    <div className="bg-surface rounded-2xl overflow-hidden md:bg-transparent md:overflow-visible md:max-w-[260px]">
+                                        <NumberField
+                                            id="calc-agent-pct"
+                                            label="Своя комісія рієлтора"
+                                            value={customAgentFeePct}
+                                            min={0}
+                                            max={100}
+                                            unit="%"
+                                            hint="% від орендної плати"
+                                            onChange={setCustomAgentFeePct}
+                                        />
                                     </div>
-                                ))}
-                                <div className="pt-2 border-t border-white/[0.05] flex justify-between items-baseline">
-                                    <span className="text-xs font-bold text-white/70">Потрібно мати</span>
-                                    <AnimatedNumber value={moveIn} className="text-sm font-bold text-white tabular-nums" />
-                                </div>
+                                )}
                             </div>
-                        </Card>
-                        <Card>
-                            <div className="flex items-center justify-between gap-2 mb-3">
-                                <span className="text-xs font-bold text-white/60">Скільки місяців орендуєте</span>
-                                <NumberStepper
+
+                            <div className="bg-surface rounded-2xl overflow-hidden md:bg-transparent md:overflow-visible md:max-w-[260px]">
+                                <NumberField
+                                    id="calc-period"
+                                    label="Скільки місяців орендуєте"
                                     value={rentalMonths}
                                     min={1}
                                     max={36}
-                                    step={1}
                                     unit={pluralizeMonths(rentalMonths)}
                                     onChange={setRentalMonths}
-                                    ariaLabel="Кількість місяців оренди"
-                                    inputWidthClass="w-10"
                                 />
                             </div>
-                            <div className="space-y-1.5">
-                                <div className="flex justify-between items-baseline">
-                                    <span className="text-xs text-white/50">Сума за {rentalMonths} {pluralizeMonths(rentalMonths)}</span>
-                                    <AnimatedNumber value={periodRecurring} className="text-sm font-bold text-white/80 tabular-nums" />
+
+                            {/* При заселенні (одноразово) */}
+                            <dl className="m-0 bg-surface rounded-2xl px-3.5 md:p-0 md:bg-transparent flex flex-col">
+                                {moveInRows.map(row => (
+                                    <div key={row.label} className="flex justify-between gap-3 py-2.5 border-b border-[#F3F0EE] text-[15px]">
+                                        <dt className="text-muted">{row.label}</dt>
+                                        <dd className="m-0 font-medium tabular-nums">{fmt(row.val)} грн</dd>
+                                    </div>
+                                ))}
+                                <div className="flex justify-between gap-3 py-2.5 text-[15px]">
+                                    <dt className="font-bold">Потрібно мати</dt>
+                                    <dd className="m-0 font-bold tabular-nums">{fmt(moveIn)} грн</dd>
                                 </div>
+                            </dl>
+                        </FormSection>
 
-                                <div className="flex justify-between items-baseline">
-                                    <span className="text-xs text-white/50">Повна сума з заселенням</span>
-                                    <AnimatedNumber value={periodTotal} className="text-sm font-bold text-white tabular-nums" />
-                                </div>
+                        <MonthlyChart className="order-3 lg:order-none" months={yearMonths} />
+                    </div>
 
-                                <p className="text-xs text-white/30 pt-0.5">
-                                    Період від {MONTH_NAMES[currentMonthIndex]?.toLowerCase()}
-                                    {heatingMonthsInPeriod > 0
-                                        ? ` · опалення враховано за ${heatingMonthsInPeriod} з ${rentalMonths} ${pluralizeMonths(rentalMonths)}`
-                                        : " · опалювальний сезон у цей період не потрапляє"}
-                                </p>
-                            </div>
-                        </Card>
-
-                        <div className="relative rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4 overflow-hidden">
-                            <p className="text-xs font-medium text-white/70 leading-relaxed mb-3">🏠 FoxFlat знаходить нові оголошення кожні 15 хвилин — налаштуйте фільтри та отримуйте сповіщення відразу.</p>
-                            <a
-                                href="https://t.me/FoxFlat_bot?start=website_calc"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() => gTag.event({ action: "click_telegram_bot", category: "calculator_page", label: "website_calc_banner" })}
-                                className="flex items-center justify-center gap-2 w-full py-3.5 px-4 rounded-xl font-bold text-xs sm:text-sm text-black bg-orange-500 hover:bg-transparent hover:text-orange-500 border-2 border-orange-500 transition-all"
-                                style={{ fontFamily: "'Unbounded', sans-serif" }}
-                            >
-                                Запустити @FoxFlat_bot
-                            </a>
-                        </div>
-                    </motion.div>
+                    {/* ── Бюджет, бот, реклама ── */}
+                    <div className="order-4 lg:order-none lg:col-start-2 lg:row-start-2 lg:self-start flex flex-col gap-5">
+                        <BudgetCheck avgMonthly={avgMonthly} />
+                        <BotSearchCard rent={values.rent} />
+                        <AdSlot />
+                    </div>
                 </div>
 
-                <motion.div {...fadeIn(0.25)} className="rounded-2xl border border-orange-500/20 bg-orange-500/[0.02] p-5 mb-8">
-                    <h2 className="text-sm font-bold tracking-wider text-orange-400 uppercase mb-2 flex items-center gap-2">⭐ Експертна порада від FoxFlat</h2>
-                    <p className="text-xs sm:text-sm text-white/70 leading-relaxed">
-                        Щоб отримати ідеальну точність розрахунку, перед підписанням договору обов’язково попросіть власника квартири показати <strong>реальні квитанції за минулі місяці</strong>. Окремо подивіться на платіжки за січень (коли працює опалення) та липень (коли кондиціонери крутять світло). Введіть ці суми у калькулятор — і ви вбережете себе від раптового фінансового стресу.
-                    </p>
-                </motion.div>
+                {/* ── Експертна порада і SEO-тексти ── */}
+                <section className="flex flex-col gap-4">
+                    <div className="bg-peach-tint rounded-card p-6 md:p-7 flex flex-col gap-2.5">
+                        <h2 className="m-0 text-xl md:text-[22px] font-bold">⭐ Експертна порада від FoxFlat</h2>
+                        <p className="m-0 text-base leading-[1.65] text-[#3D3D4D]">
+                            Щоб отримати ідеальну точність розрахунку, перед підписанням договору обов’язково попросіть власника квартири показати <strong>реальні квитанції за минулі місяці</strong>. Окремо подивіться на платіжки за січень (коли працює опалення) та липень (коли кондиціонери крутять світло). Введіть ці суми у калькулятор — і ви вбережете себе від раптового фінансового стресу.
+                        </p>
+                    </div>
 
-                {initialPosts.length > 0 && (
-                    <motion.div {...fadeIn(0.3)} className="space-y-4 mb-16">
-                        <h2 className="text-[10px] font-bold tracking-[0.2em] text-orange-500 uppercase">
-                            Корисні гайди з оренди житла
-                        </h2>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                            {initialPosts.map((post) => {
-                                const cat = CATEGORY_CONFIG[post.category];
-                                return (
-                                    <Link
-                                        key={post.slug}
-                                        href={`/blog/${post.slug}`}
-                                        onClick={() => gTag.event({ action: "blog_card_click", category: "calculator_page", label: post.title })}
-                                        className="group flex flex-col gap-3 p-3 rounded-xl border border-white/[0.05] bg-white/[0.02] hover:border-orange-500/25 hover:bg-orange-500/[0.03] transition-all duration-200"
-                                    >
-                                        <div className="aspect-video w-full rounded-lg overflow-hidden bg-white/[0.04] relative">
-                                            {post.cover_image ? (
-                                                <img
-                                                    src={post.cover_image}
-                                                    alt={post.title}
-                                                    loading="lazy"
-                                                    decoding="async"
-                                                    className="w-full h-full object-cover opacity-60 group-hover:opacity-80 transition-opacity"
-                                                />
-                                            ) : (
-                                                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-orange-500/10 to-transparent">
-                                                    <span className="text-orange-500/20 text-2xl font-black" style={{ fontFamily: "'Unbounded', sans-serif" }}>{post.title[0]}</span>
-                                                </div>
-                                            )}
-                                        </div>
-                                        <div className="flex flex-col gap-1 flex-1 justify-between">
-                                            <div className="space-y-1.5">
-                                                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border w-fit block ${cat?.color}`}>{cat?.label}</span>
-                                                <p className="text-xs font-semibold text-white/70 group-hover:text-white transition-colors leading-snug line-clamp-2" style={{ fontFamily: "'Unbounded', sans-serif" }}>{post.title}</p>
-                                            </div>
-                                            <span className="text-[10px] text-white/20 mt-2 block">{post.read_time} хв читання</span>
-                                        </div>
-                                    </Link>
-                                );
-                            })}
+                    <div className="grid gap-4 md:grid-cols-2">
+                        <div className="bg-surface border border-line rounded-card p-6 flex flex-col gap-2.5">
+                            <h2 className="m-0 text-lg md:text-xl font-bold">Як правильно розрахувати бюджет на оренду квартири у 2026 році</h2>
+                            <p className="m-0 text-[15px] leading-[1.65] text-muted">
+                                Планування бюджету — це перший і найважливіший крок у пошуку житла. Багато орендарів припускаються помилки, орієнтуючись лише на &#34;чисту&#34; ціну оренди, зазначену в оголошенні. Проте реальна вартість оренди квартири в Києві чи інших містах України складається з декількох факторів. Окрім щомісячних платежів, важливо враховувати одноразові витрати при заселенні: страховий депозит, комісію рієлтора та витрати на облаштування. Наш калькулятор дозволяє побачити повну картину витрат і обрати житло, яке не стане фінансовим тягарем.
+                            </p>
                         </div>
-                    </motion.div>
-                )}
-
-                <section className="relative py-4 px-0">
-                    <div className="space-y-4 max-w-4xl mx-auto">
-                        {faqs.map((item, index) => (
-                            <FaqItem key={index} item={item} index={index} />
-                        ))}
+                        <div className="bg-surface border border-line rounded-card p-6 flex flex-col gap-2.5">
+                            <h2 className="m-0 text-lg md:text-xl font-bold">Приховані платежі при оренді житла</h2>
+                            <p className="m-0 text-[15px] leading-[1.65] text-muted">
+                                Досвідчені орендарі знають, що комунальні послуги — це лише частина витрат. Часто орендарі забувають про додаткові витрати, які можуть суттєво вплинути на гаманець:
+                            </p>
+                            <ul className="m-0 pl-5 list-disc flex flex-col gap-1.5 text-[15px] leading-[1.6] text-[#3D3D4D]">
+                                <li><strong>Обслуговування будинку (ОСББ/ЖЕК):</strong> у новобудовах ці платежі можуть сягати 1000+ грн на місяць.</li>
+                                <li><strong>Послуги інтернет-провайдерів:</strong> інколи інтернет та ТБ підключені до дорогих пакетів, які не можна змінити.</li>
+                                <li><strong>Опалення:</strong> в зимовий період це найбільша стаття витрат, яку часто не враховують при літньому перегляді квартири.</li>
+                            </ul>
+                        </div>
+                        <div className="md:col-span-2 bg-surface border border-line rounded-card p-6 flex flex-col gap-2.5">
+                            <h2 className="m-0 text-lg md:text-xl font-bold">Чому FoxFlat — ваш головний інструмент пошуку</h2>
+                            <p className="m-0 text-[15px] leading-[1.65] text-muted">
+                                Самостійний моніторинг сайтів оголошень забирає надто багато часу, особливо в умовах дефіциту якісних квартир. FoxFlat автоматизує цей процес, збираючи пропозиції з десятків джерела. За допомогою нашого Telegram-бота ви можете не лише налаштувати параметри пошуку, а й отримувати миттєві сповіщення про нові квартири, які ідеально вписуються у ваш розрахований бюджет. Економте свій час та гроші, обираючи житло ефективно.
+                            </p>
+                        </div>
                     </div>
                 </section>
+
+                {/* ── Статті блогу ── */}
+                {initialPosts.length > 0 && (
+                    <section className="flex flex-col gap-4">
+                        <h2 className="m-0 text-2xl md:text-[28px] font-bold">Корисні гайди з оренди житла</h2>
+                        <ul className="grid gap-4 sm:grid-cols-3">
+                            {initialPosts.map((post) => (
+                                <li key={post.slug}>
+                                    <Link
+                                        href={`/blog/${post.slug}`}
+                                        onClick={() => gTag.event({ action: "blog_card_click", category: "calculator_page", label: post.title })}
+                                        className="group h-full bg-surface border border-line rounded-card overflow-hidden no-underline text-ink hover:text-ink flex flex-col hover:shadow-card transition-shadow"
+                                    >
+                                        <div className="aspect-video w-full bg-peach-tint">
+                                            {post.cover_image && (
+                                                // eslint-disable-next-line @next/next/no-img-element
+                                                <img src={post.cover_image} alt={post.title} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                                            )}
+                                        </div>
+                                        <div className="p-4 flex flex-col gap-1.5 flex-1">
+                                            <span className="text-[13px] font-medium text-accent-text">{CATEGORY_LABEL[post.category]}</span>
+                                            <p className="m-0 text-base font-bold leading-snug line-clamp-2 group-hover:text-accent-text">{post.title}</p>
+                                            <span className="mt-auto pt-1 text-[13px] text-subtle">{post.read_time} хв читання</span>
+                                        </div>
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
+
+                {/* ── FAQ ── */}
+                <section className="flex flex-col gap-2.5 max-w-[820px]">
+                    <h2 className="m-0 mb-2 text-2xl md:text-[28px] font-bold">Часті запитання</h2>
+                    {faqs.map((item) => <FaqItem key={item.q} item={item} />)}
+                </section>
             </div>
-            <motion.section
-                initial={{ opacity: 0 }}
-                whileInView={{ opacity: 1 }}
-                viewport={{ once: true }}
-                className="mt-20 max-w-4xl mx-auto text-white/60 space-y-8 border-t border-white/10 pt-12"
-            >
-                <div>
-                    <h2 className="text-xl font-black text-white mb-4">Як правильно розрахувати бюджет на оренду квартири у 2026 році</h2>
-                    <p className="leading-relaxed">
-                        Планування бюджету — це перший і найважливіший крок у пошуку житла. Багато орендарів припускаються помилки, орієнтуючись лише на &#34;чисту&#34; ціну оренди, зазначену в оголошенні. Проте реальна вартість оренди квартири в Києві чи інших містах України складається з декількох факторів. Окрім щомісячних платежів, важливо враховувати одноразові витрати при заселенні: страховий депозит, комісію рієлтора та витрати на облаштування. Наш калькулятор дозволяє побачити повну картину витрат і обрати житло, яке не стане фінансовим тягарем.
-                    </p>
-                </div>
-
-                <div>
-                    <h2 className="text-xl font-black text-white mb-4">Приховані платежі при оренді житла</h2>
-                    <p className="leading-relaxed mb-4">
-                        Досвідчені орендарі знають, що комунальні послуги — це лише частина витрат. Часто орендарі забувають про додаткові витрати, які можуть суттєво вплинути на гаманець:
-                    </p>
-                    <ul className="list-disc pl-5 space-y-2">
-                        <li><strong>Обслуговування будинку (ОСББ/ЖЕК):</strong> у новобудовах ці платежі можуть сягати 1000+ грн на місяць.</li>
-                        <li><strong>Послуги інтернет-провайдерів:</strong> інколи інтернет та ТБ підключені до дорогих пакетів, які не можна змінити.</li>
-                        <li><strong>Опалення:</strong> в зимовий період це найбільша стаття витрат, яку часто не враховують при літньому перегляді квартири.</li>
-                    </ul>
-                </div>
-
-                <div>
-                    <h2 className="text-xl font-black text-white mb-4">Чому FoxFlat — ваш головний інструмент пошуку</h2>
-                    <p className="leading-relaxed">
-                        Самостійний моніторинг сайтів оголошень забирає надто багато часу, особливо в умовах дефіциту якісних квартир. FoxFlat автоматизує цей процес, збираючи пропозиції з десятків джерела. За допомогою нашого Telegram-бота ви можете не лише налаштувати параметри пошуку, а й отримувати миттєві сповіщення про нові квартири, які ідеально вписуються у ваш розрахований бюджет. Економте свій час та гроші, обираючи житло ефективно.
-                    </p>
-                </div>
-            </motion.section>
         </main>
     );
 }
