@@ -173,7 +173,7 @@ export default function HeroScene() {
             {/* Статус перевірки */}
             <div className="absolute z-[2] flex gap-2.5 items-center bg-surface border border-line rounded-full px-3.5 py-2 text-[13px] text-muted shadow-[0_6px_18px_rgba(34,34,46,0.06)]" style={{ left: 770, top: 628 }}>
                 <span className="ff-blink w-2 h-2 rounded-full bg-accent" />
-                <span><strong className="text-ink">Перевірка платформ</strong> · кожні 15 хв</span>
+                <span><strong className="text-ink">Моніторинг</strong> кожні 15 хвилин</span>
             </div>
 
             {/* Телефон з демо-чатом бота */}

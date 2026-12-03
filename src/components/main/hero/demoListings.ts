@@ -10,12 +10,6 @@ export const DEMO_LISTINGS = [
     { city: 'Миколаїв',      x: 743, y: 518, title: '1-кімнатна квартира', addr: 'Миколаїв, Центральний р-н',    price: '9 500',  area: '36 м² · поверх 2/5' },
 ] as const;
 
-export const MOBILE_DEMO_LISTINGS = [
-    { city: 'Київ',  title: '2-кімнатна квартира', district: 'Шевченківський р-н', price: '18 500' },
-    { city: 'Одеса', title: '1-кімнатна квартира', district: 'Приморський р-н',    price: '12 500' },
-    { city: 'Львів', title: '1-кімнатна квартира', district: 'Франківський р-н',   price: '13 000' },
-] as const;
-
 export const shortTitle = (title: string) => title.replace('-кімнатна квартира', '-кімн.');
 
 export function prefersReducedMotion() {

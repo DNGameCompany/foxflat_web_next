@@ -4,13 +4,13 @@ import Link from "next/link";
 import { event } from "@/lib/gtag";
 import { buttonClass } from "@/src/components/ui/Button";
 import HeroScene from "./hero/HeroScene";
-import HowItWorksCard from "./hero/HowItWorksCard";
+import HeroPhoneMini from "./hero/HeroPhoneMini";
 import StatsCounterFoxFlat from "./StatsCounterFoxFlat";
 
 /**
  * Hero головної.
  * ≥ xl (1280): текст зліва поверх анімованої сцени (мапа → платформи → лис → чат).
- * < xl: текст + компактна картка «Як це працює»; md–xl — у дві колонки.
+ * < xl: текст + CTA, під ними статичний міні-телефон з чатом бота; md–xl — у дві колонки.
  * Текст (H1, H2, абзац) у DOM один раз — для SEO.
  */
 export default function HeroFoxFlat() {
@@ -40,10 +40,6 @@ export default function HeroFoxFlat() {
                         FoxFlat — Telegram-бот, який сповіщує про нові оголошення оренди квартир
                     </h1>
 
-                    <div className="md:col-start-2 md:row-start-1 md:row-span-6 md:self-center xl:hidden">
-                        <HowItWorksCard />
-                    </div>
-
                     <p className="md:col-start-1 m-0 text-base md:text-lg xl:text-[19px] leading-[1.6] text-muted">
                         Налаштуй фільтри один раз — і FoxFlat надсилатиме тобі в Telegram нові оголошення з популярних платформ. Не потрібно самому оновлювати сайти.
                     </p>
@@ -69,6 +65,10 @@ export default function HeroFoxFlat() {
                     <p className="md:col-start-1 m-0 text-[15px] text-subtle">
                         Це бот-сповіщувач, а не каталог: він надсилає лише нові оголошення, без архіву й перегляду бази.
                     </p>
+
+                    <div className="md:col-start-2 md:row-start-1 md:row-span-5 md:self-center xl:hidden">
+                        <HeroPhoneMini />
+                    </div>
 
                     <StatsCounterFoxFlat className="md:col-span-2 xl:mt-0" />
                 </div>
