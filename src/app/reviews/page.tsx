@@ -3,13 +3,14 @@ import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import ClientReviews from './ClientReviews';
 import { generateReviewsSchema } from './schema';
 import { db } from '@/lib/firebase';
+import FooterFoxFlat from '@/src/components/FooterFoxFlat';
 
 export const metadata: Metadata = {
     title: 'Відгуки користувачів FoxFlat — Реальні історії оренди квартир',
     description:
-        'Читайте чесні відгуки користувачів Telegram-бота FoxFlat, який допомагає швидко знаходити квартири для оренди без посередників в Україні.',
+        'Читайте чесні відгуки користувачів Telegram-бота FoxFlat, який надсилає нові оголошення про оренду квартир в Україні за вашими фільтрами.',
     keywords:
-        'foxflat, відгуки, бот оренда квартир, оренда без посередників, знайти квартиру, telegram бот, оренда Україна',
+        'foxflat, відгуки, бот оренда квартир, нові оголошення оренда, знайти квартиру, telegram бот, оренда Україна',
     openGraph: {
         title: 'Відгуки користувачів FoxFlat 🦊',
         description:
@@ -62,5 +63,10 @@ export default async function ReviewsPage() {
     const reviews = await getReviews();
     const schemaData = generateReviewsSchema(reviews);
 
-    return <ClientReviews reviews={reviews} schemaData={schemaData} />;
+    return (
+        <div className="min-h-screen w-full flex flex-col bg-page-mobile md:bg-page text-ink">
+            <ClientReviews reviews={reviews} schemaData={schemaData} />
+            <FooterFoxFlat />
+        </div>
+    );
 }
