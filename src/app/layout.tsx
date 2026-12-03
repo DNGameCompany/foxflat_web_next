@@ -1,6 +1,15 @@
 import './globals.css'
 import type { Metadata } from 'next'
 import Script from "next/script";
+import { Roboto } from 'next/font/google';
+import MobileTabBar from '@/src/components/MobileTabBar';
+
+const roboto = Roboto({
+    weight: ['400', '500', '700'],
+    subsets: ['latin', 'cyrillic'],
+    display: 'swap',
+    variable: '--font-roboto',
+});
 
 export const metadata: Metadata = {
     title: 'FoxFlat — Telegram-бот, який сповіщає про нові оголошення оренди квартир',
@@ -13,7 +22,7 @@ export default function RootLayout({
     children: React.ReactNode
 }) {
     return (
-        <html lang="uk">
+        <html lang="uk" className={roboto.variable}>
         <body>
             {process.env.NODE_ENV === "production" && (
                 <>
@@ -34,6 +43,7 @@ export default function RootLayout({
                 </>
             )}
             {children}
+            <MobileTabBar />
         </body>
         </html>
     )

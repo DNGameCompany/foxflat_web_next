@@ -1,221 +1,154 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { buttonClass } from '@/src/components/ui/Button';
 
-const NAV_LINKS = [
-    { href: '/blog',     label: 'Блог' },
-    { href: '/reviews',  label: 'Відгуки' },
-    { href: '/contacts', label: 'Контакти' },
-];
+const BOT_URL = 'https://t.me/FoxFlat_bot?start=website_header';
 
-const TOOLS_LINKS = [
-    { href: '/tools/calculator', label: 'Калькулятор оренди' },
-    { href: '/tools/checklist',  label: 'Чек лист огляду' },
-    { href: '/docs/dogovir-orendy',  label: 'Договір оренди' },
+type NavLink = { href: string; label: string; inTabBar?: boolean };
+
+// Порядок як у макеті. inTabBar — пункт уже є в нижній панелі на телефоні,
+// тож у бургері його показуємо лише там, де панелі немає (md…lg).
+const NAV_LINKS: NavLink[] = [
+    { href: '/tools/calculator',    label: 'Калькулятор', inTabBar: true },
+    { href: '/tools/checklist',     label: 'Чеклист',     inTabBar: true },
+    { href: '/docs/dogovir-orendy', label: 'Договір',     inTabBar: true },
+    { href: '/blog',                label: 'Блог' },
+    { href: '/reviews',             label: 'Відгуки' },
+    { href: '/contacts',            label: 'Контакти' },
 ];
 
 export default function HeaderFoxFlat() {
-    const pathname = usePathname();
-    const isHome = pathname === '/';
+    const pathname = usePathname() || '/';
     const [open, setOpen] = useState(false);
-    const [scrolled, setScrolled] = useState(false);
-    const [toolsOpen, setToolsOpen] = useState(false);
-    const [toolsMobileOpen, setToolsMobileOpen] = useState(false);
-    const toolsRef = useRef<HTMLDivElement>(null);
+    const menuId = useId();
+    const menuRef = useRef<HTMLDivElement>(null);
+    const toggleRef = useRef<HTMLButtonElement>(null);
 
-    const isToolsActive = TOOLS_LINKS.some(({ href }) => pathname === href);
+    const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
+    // Закрити меню при переході на іншу сторінку
+    useEffect(() => { setOpen(false); }, [pathname]);
+
+    // Escape і клік поза меню закривають його
     useEffect(() => {
-        const onScroll = () => setScrolled(window.scrollY > 20);
-        onScroll();
-        window.addEventListener('scroll', onScroll, { passive: true });
-        return () => window.removeEventListener('scroll', onScroll);
-    }, []);
-
-    // Закрити мобільне меню при переході на іншу сторінку
-    useEffect(() => { setOpen(false); setToolsMobileOpen(false); }, [pathname]);
-
-    // Закрити dropdown при кліку поза ним
-    useEffect(() => {
-        const handler = (e: MouseEvent) => {
-            if (toolsRef.current && !toolsRef.current.contains(e.target as Node)) {
-                setToolsOpen(false);
+        if (!open) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setOpen(false);
+                toggleRef.current?.focus();
             }
         };
-        document.addEventListener('mousedown', handler);
-        return () => document.removeEventListener('mousedown', handler);
-    }, []);
+        const onClick = (e: MouseEvent) => {
+            const t = e.target as Node;
+            if (!menuRef.current?.contains(t) && !toggleRef.current?.contains(t)) setOpen(false);
+        };
+        document.addEventListener('keydown', onKey);
+        document.addEventListener('mousedown', onClick);
+        return () => {
+            document.removeEventListener('keydown', onKey);
+            document.removeEventListener('mousedown', onClick);
+        };
+    }, [open]);
 
     return (
-        <header
-            className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-                scrolled || open
-                    ? 'bg-black/80 backdrop-blur-md border-b border-white/[0.06]'
-                    : 'bg-transparent border-b border-transparent'
-            }`}
-        >
-            <div className="max-w-7xl mx-auto px-6 lg:px-8 flex items-center justify-between h-14">
+        <header className="relative z-50 lg:sticky lg:top-0 lg:bg-surface lg:border-b lg:border-line">
+            <div className="max-w-container mx-auto px-4 pt-[calc(env(safe-area-inset-top,0px)+20px)] pb-2 lg:px-6 lg:py-3 flex flex-wrap gap-4 items-center justify-between">
 
-                {/* Логотип */}
-                <div className="text-white font-bold text-lg tracking-widest select-none">
-                    {isHome ? (
-                        'FoxFlat'
-                    ) : (
-                        <Link href="/" className="hover:text-orange-400 transition-colors">
-                            FoxFlat
-                        </Link>
-                    )}
-                </div>
-
-                {/* Навігація — десктоп */}
-                <nav className="hidden md:flex items-center gap-6">
-                    {NAV_LINKS.map(({ href, label }) => (
-                        <Link
-                            key={href}
-                            href={href}
-                            className={`text-xs font-semibold transition-colors ${
-                                pathname === href
-                                    ? 'text-orange-400'
-                                    : 'text-white/50 hover:text-white'
-                            }`}
-                        >
-                            {label}
-                        </Link>
-                    ))}
-
-                    {/* Dropdown Інструменти */}
-                    <div ref={toolsRef} className="relative">
-                        <button
-                            onClick={() => setToolsOpen((v) => !v)}
-                            className={`flex items-center gap-1 text-xs font-semibold transition-colors ${
-                                isToolsActive ? 'text-orange-400' : 'text-white/50 hover:text-white'
-                            }`}
-                        >
-                            Для орендаря
-                            <svg
-                                width="12" height="12" viewBox="0 0 12 12" fill="none"
-                                className={`transition-transform duration-200 ${toolsOpen ? 'rotate-180' : ''}`}
-                            >
-                                <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                            </svg>
-                        </button>
-
-                        {toolsOpen && (
-                            <div className="absolute top-full left-1/2 -translate-x-1/2 mt-3 w-48 rounded-xl border border-white/[0.08] bg-black/90 backdrop-blur-md shadow-xl overflow-hidden">
-                                <div className="p-1">
-                                    {TOOLS_LINKS.map(({ href, label }) => (
-                                        <Link
-                                            key={href}
-                                            href={href}
-                                            onClick={() => setToolsOpen(false)}
-                                            className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
-                                                pathname === href
-                                                    ? 'text-orange-400 bg-orange-500/10'
-                                                    : 'text-white/60 hover:text-white hover:bg-white/[0.05]'
-                                            }`}
-                                        >
-                                            {pathname === href && (
-                                                <span className="w-1 h-1 rounded-full bg-orange-400 flex-shrink-0" />
-                                            )}
-                                            {label}
-                                        </Link>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </nav>
-
-                {/* CTA — десктоп */}
-                <a
-                    href="https://t.me/FoxFlat_bot?start=website_header"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hidden md:inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-400 text-black font-bold text-xs px-4 py-2 rounded-lg transition-colors"
+                {/* Лише слово — логотипа в шапці свідомо немає */}
+                <Link
+                    href="/"
+                    className="no-underline text-ink hover:text-ink font-bold tracking-[-0.02em] text-[30px] lg:text-xl lg:tracking-normal"
                 >
-                    Запустити бота
-                </a>
+                    FoxFlat
+                </Link>
 
-                {/* Гамбургер — мобільний */}
-                <button
-                    onClick={() => setOpen((v) => !v)}
-                    className="md:hidden flex flex-col justify-center items-center gap-[5px] w-8 h-8"
-                    aria-label="Меню"
-                >
-                    <span className={`block h-0.5 w-5 bg-white transition-all duration-200 ${open ? 'rotate-45 translate-y-[7px]' : ''}`} />
-                    <span className={`block h-0.5 w-5 bg-white transition-all duration-200 ${open ? 'opacity-0' : ''}`} />
-                    <span className={`block h-0.5 w-5 bg-white transition-all duration-200 ${open ? '-rotate-45 -translate-y-[7px]' : ''}`} />
-                </button>
-            </div>
-
-            {/* Мобільне меню */}
-            {open && (
-                <div className="md:hidden border-t border-white/[0.06] bg-black/90 backdrop-blur-md px-6 py-4 flex flex-col gap-1">
-                    {NAV_LINKS.map(({ href, label }) => (
-                        <Link
-                            key={href}
-                            href={href}
-                            onClick={() => setOpen(false)}
-                            className={`py-3 text-sm font-semibold border-b border-white/[0.05] transition-colors ${
-                                pathname === href
-                                    ? 'text-orange-400'
-                                    : 'text-white/60 hover:text-white'
-                            }`}
-                        >
-                            {label}
-                        </Link>
-                    ))}
-
-                    {/* Інструменти — акордеон у мобільному */}
-                    <div className="border-b border-white/[0.05]">
-                        <button
-                            onClick={() => setToolsMobileOpen((v) => !v)}
-                            className={`w-full flex items-center justify-between py-3 text-sm font-semibold transition-colors ${
-                                isToolsActive ? 'text-orange-400' : 'text-white/60'
-                            }`}
-                        >
-                            Для орендаря
-                            <svg
-                                width="14" height="14" viewBox="0 0 12 12" fill="none"
-                                className={`transition-transform duration-200 ${toolsMobileOpen ? 'rotate-180' : ''}`}
+                {/* Десктоп */}
+                <nav aria-label="Головне меню" className="hidden lg:flex flex-wrap gap-1 items-center text-[15px] font-medium">
+                    {NAV_LINKS.map(({ href, label }) => {
+                        const active = isActive(href);
+                        return (
+                            <Link
+                                key={href}
+                                href={href}
+                                aria-current={active ? 'page' : undefined}
+                                className={`px-3 py-2.5 rounded-btn no-underline transition-colors ${
+                                    active ? 'text-accent-text' : 'text-ink hover:text-accent-text-2'
+                                }`}
                             >
-                                <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                            </svg>
-                        </button>
-
-                        {toolsMobileOpen && (
-                            <div className="pb-2 flex flex-col gap-0.5">
-                                {TOOLS_LINKS.map(({ href, label }) => (
-                                    <Link
-                                        key={href}
-                                        href={href}
-                                        onClick={() => setOpen(false)}
-                                        className={`pl-4 py-2.5 text-sm font-semibold rounded-lg transition-colors ${
-                                            pathname === href
-                                                ? 'text-orange-400'
-                                                : 'text-white/50 hover:text-white'
-                                        }`}
-                                    >
-                                        {label}
-                                    </Link>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-
+                                {label}
+                            </Link>
+                        );
+                    })}
                     <a
-                        href="https://t.me/FoxFlat_bot?start=website_header"
+                        href={BOT_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        onClick={() => setOpen(false)}
-                        className="mt-3 inline-flex justify-center items-center gap-2 bg-orange-500 hover:bg-orange-400 text-black font-bold text-sm px-4 py-3 rounded-lg transition-colors"
+                        className={buttonClass('primary', 'sm', 'ml-2')}
                     >
                         Запустити бота
                     </a>
-                </div>
-            )}
+                </nav>
+
+                {/* Бургер — мобільний і планшет */}
+                <button
+                    ref={toggleRef}
+                    type="button"
+                    onClick={() => setOpen((v) => !v)}
+                    aria-label={open ? 'Закрити меню' : 'Відкрити меню'}
+                    aria-expanded={open}
+                    aria-controls={menuId}
+                    className="lg:hidden w-11 h-11 rounded-full bg-surface shadow-card flex items-center justify-center text-ink"
+                >
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                        {open ? (
+                            <path d="M6 6l12 12M18 6L6 18" />
+                        ) : (
+                            <path d="M4 7h16M4 12h16M4 17h16" />
+                        )}
+                    </svg>
+                </button>
+            </div>
+
+            {/* Випадне меню */}
+            <div
+                ref={menuRef}
+                id={menuId}
+                hidden={!open}
+                className="lg:hidden absolute left-4 right-4 top-full mt-1 bg-surface border border-line rounded-card shadow-card p-2"
+            >
+                <nav aria-label="Меню">
+                    <ul className="flex flex-col">
+                        {NAV_LINKS.map(({ href, label, inTabBar }) => {
+                            const active = isActive(href);
+                            return (
+                                <li key={href} className={inTabBar ? 'hidden md:block' : undefined}>
+                                    <Link
+                                        href={href}
+                                        aria-current={active ? 'page' : undefined}
+                                        className={`flex items-center justify-between min-h-12 px-3.5 rounded-btn no-underline text-base font-medium ${
+                                            active ? 'bg-peach-tint text-accent-text' : 'text-ink hover:bg-page'
+                                        }`}
+                                    >
+                                        {label}
+                                        <span aria-hidden="true" className="text-[#A8A8B4] text-xl">›</span>
+                                    </Link>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                    <a
+                        href={BOT_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={buttonClass('primary', 'md', 'w-full mt-2')}
+                    >
+                        Запустити бота
+                    </a>
+                </nav>
+            </div>
         </header>
     );
 }

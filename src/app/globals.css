@@ -2,8 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-    @apply bg-white text-black;
+@layer base {
+    body {
+        @apply bg-page text-ink font-sans antialiased;
+    }
+
+    /* Видимий фокус для клавіатури — обов'язково за дизайн-системою */
+    a:focus-visible,
+    button:focus-visible,
+    summary:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    [tabindex]:focus-visible {
+        outline: 3px solid #FF6833;
+        outline-offset: 2px;
+    }
+
+    summary::-webkit-details-marker { display: none; }
+}
+
+/* Анімації вимикаються, якщо користувач просить менше руху */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }
 
 

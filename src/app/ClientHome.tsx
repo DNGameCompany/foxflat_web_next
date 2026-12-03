@@ -20,7 +20,8 @@ import FaqFoxFlat from '@/src/components/main/FAQFoxFlat';
 import CitiesFoxFlat from "@/src/components/main/CitiesFoxFlat";
 import BlogPreviewFoxFlat from "@/src/components/main/BlogPreviewFoxFlat";
 import ResourcesStripFoxFlat from "@/src/components/main/ResourcesStripFoxFlat";
-import EcosystemFoxFlat from "@/src/components/main/EcosystemFoxFlat";
+// TODO(redesign): повернути, коли буде редизайн блоку екосистеми
+// import EcosystemFoxFlat from "@/src/components/main/EcosystemFoxFlat";
 
 interface BlogPost {
     slug: string;
@@ -179,10 +180,11 @@ export default function ClientHome({
                 <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
             </div>
 
-            {/* ── Екосистема Fox ── */}
+            {/* ── Екосистема Fox — тимчасово прихована до редизайну блоку ──
             <motion.section {...fadeInSection}>
                 <EcosystemFoxFlat />
             </motion.section>
+            */}
 
             {/* Cities */}
             <motion.section {...fadeInSection}>
