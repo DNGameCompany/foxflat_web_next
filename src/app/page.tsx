@@ -175,7 +175,7 @@ export default async function HomePage() {
                                 '@type': 'Organization',
                                 name: 'FoxFlat',
                                 url: 'https://foxflat.com.ua/',
-                                logo: 'https://foxflat.com.ua/og-image.png',
+                                logo: 'https://foxflat.com.ua/images/logo.png',
                                 contactPoint: {
                                     '@type': 'ContactPoint',
                                     contactType: 'customer support',

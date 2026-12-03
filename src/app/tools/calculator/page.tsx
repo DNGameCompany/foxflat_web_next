@@ -82,7 +82,7 @@ export default async function RentalCalculatorPage() {
                 "@id": "https://foxflat.com.ua/#organization",
                 "name": "FoxFlat",
                 "url": "https://foxflat.com.ua/",
-                "logo": "https://foxflat.com.ua/logo.png",
+                "logo": "https://foxflat.com.ua/images/logo.png",
                 "sameAs": ["https://t.me/FoxFlat_bot"],
             },
             {

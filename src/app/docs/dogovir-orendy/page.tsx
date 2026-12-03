@@ -61,7 +61,7 @@ export default function RentalContractPage() {
                 "@id": `${SITE_URL}/#organization`,
                 name: "FoxFlat",
                 url: `${SITE_URL}/`,
-                logo: `${SITE_URL}/logo.png`,
+                logo: `${SITE_URL}/images/logo.png`,
                 sameAs: ["https://t.me/FoxFlat_bot"],
             },
             {

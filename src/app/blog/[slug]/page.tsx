@@ -88,7 +88,7 @@ export default async function BlogPostPage(
             '@type': 'Organization',
             name: 'FoxFlat',
             url: 'https://foxflat.com.ua',
-            logo: { '@type': 'ImageObject', url: 'https://foxflat.com.ua/og-image.png' },
+            logo: { '@type': 'ImageObject', url: 'https://foxflat.com.ua/images/logo.png', width: 544, height: 459 },
         },
         mainEntityOfPage: { '@type': 'WebPage', '@id': `https://foxflat.com.ua/blog/${post.slug}` },
         ...(post.cover_image ? { image: post.cover_image } : {}),
