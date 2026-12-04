@@ -75,7 +75,7 @@ export default function HeroPhoneMini() {
                 Нове оголошення
             </div>
 
-            {/* Бейдж перевірки */}
+            {/* Бейдж моніторингу */}
             <div className="absolute left-3 top-[86px] md:left-6 flex items-center gap-2 bg-surface border border-line rounded-full px-3 py-1.5 text-[12px] text-muted shadow-[0_6px_18px_rgba(34,34,46,0.08)]">
                 <Image src="/images/foxflat-logo.png" alt="" width={16} height={19} className="object-contain" />
                 <span><strong className="text-ink">Моніторинг</strong> кожні 15 хвилин</span>

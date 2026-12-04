@@ -148,7 +148,7 @@ export async function generatePdfReport(d: PdfReportInput) {
     doc.line(15, 272, 195, 272);
     doc.setFontSize(9);
     doc.setTextColor(120, 120, 120);
-    doc.text("Пошук свіжих оголошень про оренду квартир на foxflat.com.ua", 15, 280);
+    doc.text("Моніторинг нових оголошень про оренду квартир — foxflat.com.ua", 15, 280);
 
     doc.save(`foxflat-zvit-${d.values.rent}uan.pdf`);
 }

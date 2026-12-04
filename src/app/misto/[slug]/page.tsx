@@ -311,7 +311,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
             '@context': 'https://schema.org',
             '@type': 'Service',
             name: `Сповіщення про нові оголошення оренди у ${city.nameGen} — FoxFlat`,
-            description: `Telegram-бот, який надсилає нові оголошення про оренду квартир у ${city.nameGen} за твоїми фільтрами. Платформи перевіряються кожні 15 хвилин.`,
+            description: `Telegram-бот, який надсилає нові оголошення про оренду квартир у ${city.nameGen} за твоїми фільтрами. Моніторинг платформ — кожні 15 хвилин.`,
             url: `https://foxflat.com.ua/misto/${slug}`,
             provider: {
                 '@type': 'Organization',
@@ -359,11 +359,11 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
                                 </h1>
                                 <p className="m-0 text-base md:text-[19px] leading-[1.6] text-muted max-w-[640px]">
                                     FoxFlat стежить за популярними платформами і надсилає в Telegram нові оголошення
-                                    про оренду у {city.nameGen} за твоїми фільтрами. Платформи перевіряються кожні 15 хвилин.
+                                    про оренду у {city.nameGen} за твоїми фільтрами. Моніторинг платформ — кожні 15 хвилин.
                                 </p>
                                 <ul className="m-0 p-0 list-none grid grid-cols-3 gap-2 md:gap-3 max-w-[560px] order-last lg:order-none">
                                     {[
-                                        { num: '15 хв', label: 'Інтервал перевірки платформ' },
+                                        { num: '15 хв', label: 'Інтервал моніторингу платформ' },
                                         { num: '0 грн', label: 'Безкоштовний старт' },
                                         { num: '24/7', label: 'Моніторинг оголошень' },
                                     ].map((st) => (
@@ -452,7 +452,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
                             {[
                                 { n: '01', t: 'Запусти бота', d: <>Відкрий <a href={bot} target="_blank" rel="noopener noreferrer" className="text-accent-text-2 hover:text-accent-text underline underline-offset-2">@FoxFlat_bot</a> у Telegram</> },
                                 { n: '02', t: 'Налаштуй фільтри', d: `${city.name} підставиться автоматично, бо ти перейшов з цієї сторінки. Залишилось вказати ціну та кількість кімнат. Район і поверх доступні в Premium.` },
-                                { n: '03', t: 'Отримуй нові оголошення', d: `Бот перевіряє платформи кожні 15 хвилин і надсилає нові оголошення у ${city.nameGen}, що підходять під твої фільтри. Якщо нових немає, сповіщень не буде. Для зв'язку з автором переходиш за посиланням на сайт, де було опубліковано оголошення.` },
+                                { n: '03', t: 'Отримуй нові оголошення', d: `Бот моніторить платформи кожні 15 хвилин і надсилає нові оголошення у ${city.nameGen}, що підходять під твої фільтри. Якщо нових немає, сповіщень не буде. Для зв'язку з автором переходиш за посиланням на сайт, де було опубліковано оголошення.` },
                             ].map((step) => (
                                 <li key={step.n} className="bg-surface border border-line rounded-card p-5 md:p-7 flex flex-col gap-2.5">
                                     <span aria-hidden="true" className="w-10 h-10 rounded-full bg-peach-tint text-accent-text text-[15px] font-bold flex items-center justify-center mb-1">{step.n}</span>
