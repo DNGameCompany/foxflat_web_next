@@ -29,7 +29,10 @@ export default function ContractPreview({
         const clamped = (i + TOTAL_PAGES) % TOTAL_PAGES;
         setDirection(clamped > index ? 1 : -1);
         onIndex(clamped);
-        gTag.event({ action: "preview_page_view", category: "contract_page", label: label ?? `page_${clamped + 1}` });
+        gTag.event({
+            action: "preview_page_view", category: "contract_page", label: label ?? `page_${clamped + 1}`,
+            params: { page_number: clamped + 1, source: label ? "quick_jump" : "preview_nav" },
+        });
     };
     const prev = () => goTo(index - 1);
     const next = () => goTo(index + 1);
@@ -56,13 +59,16 @@ export default function ContractPreview({
 
     const downloadFromPreview = () => {
         if (swipe.wasDragged() || downloading) return;
-        gTag.event({ action: "preview_download_click", category: "contract_page", label: `${format}_page_${index + 1}` });
+        gTag.event({
+            action: "preview_download_click", category: "contract_page", label: `${format}_page_${index + 1}`,
+            params: { format, page_number: index + 1 },
+        });
         onDownload();
     };
 
     const openLightbox = () => {
         setLightboxOpen(true);
-        gTag.event({ action: "preview_zoom_open", category: "contract_page", label: `page_${index + 1}` });
+        gTag.event({ action: "preview_zoom_open", category: "contract_page", label: `page_${index + 1}`, params: { page_number: index + 1 } });
     };
 
     return (
