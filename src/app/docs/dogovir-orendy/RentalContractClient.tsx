@@ -12,6 +12,10 @@ import { db } from "@/lib/firebase";
 import ContractPreview from "./ContractPreview";
 import { AfterDownloadModal, DownloadWaitModal, type ContractFormat } from "./ContractModals";
 import { CHECKLIST, DOC_SECTIONS, LEGAL_ARTICLES, QUICK_JUMP, RELATED_ARTICLES, faqs } from "./contractData";
+import { CITIES } from "@/src/components/main/cities";
+
+// найбільші міста — контекстні посилання зі сторінки, яка дає основний пошуковий трафік
+const TOP_CITIES = CITIES.slice(0, 5);
 
 // ─────────────────────────────────────────────────────────────
 // Логування завантажень договору у Firestore
@@ -287,7 +291,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                     <Breadcrumbs items={[{ name: "Головна", href: "/" }, { name: "Договір оренди" }]} />
 
                     <div className="flex flex-col gap-2.5 max-w-[820px]">
-                        <h1 className="m-0 text-[28px] md:text-[40px] leading-[1.15] font-bold tracking-[-0.01em]">Договір оренди квартири — шаблон PDF</h1>
+                        <h1 className="m-0 text-[28px] md:text-[40px] leading-[1.15] font-bold tracking-[-0.01em]">Договір оренди квартири — шаблон PDF і Word</h1>
                         <p className="m-0 text-base md:text-lg leading-[1.6] text-muted">
                             Типова форма за гл. 59 § 2 Цивільного кодексу України: сам договір, опис майна, акти
                             прийому-передачі та повернення — 9 сторінок, готові до заповнення.
@@ -421,7 +425,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                     <div className="bg-surface border border-line rounded-card p-6 flex flex-col gap-2.5">
                         <h2 className="m-0 text-xl font-bold">Як користуватись цим шаблоном</h2>
                         <p className="m-0 text-[15px] leading-[1.65] text-muted">
-                            Завантажте PDF, роздрукуйте у двох примірниках і заповніть порожні поля разом з другою
+                            Завантажте PDF або Word (його можна заповнити на комп&#39;ютері), роздрукуйте у двох примірниках і заповніть порожні поля разом з другою
                             стороною ще до передачі грошей. Зверніть особливу увагу на три моменти:
                         </p>
                         <ul className="m-0 pl-5 list-disc flex flex-col gap-1.5 text-[15px] leading-[1.6] text-[#3D3D4D]">
@@ -470,6 +474,21 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                             </li>
                         ))}
                     </ul>
+                    <nav aria-label="Оренда квартир у містах" className="flex flex-wrap items-center gap-2 mt-1">
+                        <span className="text-[15px] text-muted mr-1">Ще шукаєте квартиру? Оренда квартир у містах:</span>
+                        {TOP_CITIES.map((c) => (
+                            <Link key={c.slug} href={`/misto/${c.slug}`}
+                                  onClick={() => gTag.event({ action: "click_city_link", category: "contract_page", label: c.slug })}
+                                  className="inline-flex items-center min-h-11 text-[15px] font-medium no-underline text-ink hover:text-accent-text bg-surface border border-line hover:border-peach rounded-full px-4 transition-colors">
+                                {c.name}
+                            </Link>
+                        ))}
+                        <Link href="/"
+                              onClick={() => gTag.event({ action: "click_city_link", category: "contract_page", label: "home" })}
+                              className="inline-flex items-center min-h-11 text-[15px] font-medium text-accent-text-2 hover:text-accent-text underline underline-offset-2 px-1">
+                            Усі 22 міста
+                        </Link>
+                    </nav>
                     <a href="https://t.me/FoxFlat_bot?start=website_contract" target="_blank" rel="noopener noreferrer"
                        onClick={() => gTag.event({ action: "click_telegram_bot", category: "contract_page", label: "website_contract_banner" })}
                        className={buttonClass("primary", "md", "self-stretch md:self-center mt-2 px-6")}>

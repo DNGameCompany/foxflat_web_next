@@ -1,18 +1,21 @@
 import { Metadata } from "next";
 import RentalContractClient from "./RentalContractClient";
 import FooterFoxFlat from "@/src/components/FooterFoxFlat";
+import { DOC_SECTIONS, faqs } from "./contractData";
 
 const SITE_URL = "https://foxflat.com.ua";
 const PAGE_URL = `${SITE_URL}/docs/dogovir-orendy`;
 const OG_IMAGE = `${SITE_URL}/og-dogovir.png`;
 const PDF_PATH = "/api/download-contract";
-const PDF_URL = `${SITE_URL}/docs/dogovir-orendy`;
+// перша публікація шаблону і останнє оновлення (додано Word-версію)
+const DATE_PUBLISHED = "2026-08-06";
+const DATE_MODIFIED = "2026-12-03";
 
 export const metadata: Metadata = {
     metadataBase: new URL(SITE_URL),
-    title: "Договір оренди квартири — безкоштовний шаблон PDF 2026 | FoxFlat",
+    title: "Договір оренди квартири 2026 — типовий зразок PDF і Word | FoxFlat",
     description:
-        "Готовий шаблон договору найму житла за Цивільним кодексом України: сам договір, опис майна, акти прийому-передачі та повернення. Завантажте PDF безкоштовно.",
+        "Типовий зразок договору оренди квартири у PDF і Word — безкоштовно, без реєстрації. Договір найму за ЦКУ, опис майна, акти прийому-передачі та повернення.",
     alternates: {
         canonical: PAGE_URL,
     },
@@ -27,7 +30,7 @@ export const metadata: Metadata = {
         },
     },
     openGraph: {
-        title: "Договір оренди квартири — безкоштовний шаблон PDF | FoxFlat",
+        title: "Договір оренди квартири — безкоштовний шаблон PDF і Word | FoxFlat",
         description:
             "9 сторінок: договір найму, опис майна, акт прийому-передачі, акт повернення та правова довідка з посиланнями на ЦКУ. Завантажте й заповніть за 10 хвилин.",
         url: PAGE_URL,
@@ -45,7 +48,7 @@ export const metadata: Metadata = {
     },
     twitter: {
         card: "summary_large_image",
-        title: "Договір оренди квартири — безкоштовний шаблон PDF | FoxFlat",
+        title: "Договір оренди квартири — безкоштовний шаблон PDF і Word | FoxFlat",
         description:
             "Типова форма договору найму житла за гл. 59 ЦКУ, з додатками та актами. Безкоштовно.",
         images: [OG_IMAGE],
@@ -91,62 +94,44 @@ export default function RentalContractPage() {
                 ],
             },
             {
+                "@type": "WebPage",
+                "@id": `${PAGE_URL}#webpage`,
+                url: PAGE_URL,
+                name: metadata.title as string,
+                inLanguage: "uk-UA",
+                isPartOf: { "@id": `${SITE_URL}/#website` },
+                breadcrumb: { "@id": `${PAGE_URL}#breadcrumb` },
+                mainEntity: { "@id": `${PAGE_URL}#document` },
+                datePublished: DATE_PUBLISHED,
+                dateModified: DATE_MODIFIED,
+            },
+            {
                 "@type": "DigitalDocument",
                 "@id": `${PAGE_URL}#document`,
                 name: "Договір найму (оренди) житлового приміщення — типова форма",
                 url: PAGE_URL,
-                encodingFormat: "application/pdf",
-                contentUrl: PDF_URL,
+                // файл віддається лише зі сторінки (перевірка referer), тому contentUrl не вказуємо
+                encodingFormat: [
+                    "application/pdf",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                ],
                 inLanguage: "uk-UA",
                 isAccessibleForFree: true,
+                datePublished: DATE_PUBLISHED,
+                dateModified: DATE_MODIFIED,
                 publisher: { "@id": `${SITE_URL}/#organization` },
                 about: "Найм житла відповідно до гл. 59 § 2 Цивільного кодексу України",
+                hasPart: DOC_SECTIONS.map((s) => ({ "@type": "CreativeWork", name: s.title, description: s.desc })),
             },
             {
                 "@type": "FAQPage",
                 "@id": `${PAGE_URL}#faq`,
-                mainEntity: [
-                    {
-                        "@type": "Question",
-                        name: "Чи потрібно нотаріально засвідчувати договір оренди квартири?",
-                        acceptedAnswer: {
-                            "@type": "Answer",
-                            text: "Ні, за законодавством України нотаріальне посвідчення договору найму житла між фізичними особами не є обов'язковим. Сторони можуть зробити це додатково за власним бажанням, але для чинності договору достатньо підписів обох сторін.",
-                        },
-                    },
-                    {
-                        "@type": "Question",
-                        name: "Скільки примірників договору потрібно підписати?",
-                        acceptedAnswer: {
-                            "@type": "Answer",
-                            text: "Два — по одному для кожної сторони. Обидва мають однакову юридичну силу.",
-                        },
-                    },
-                    {
-                        "@type": "Question",
-                        name: "Чи може орендодавець підняти орендну плату посеред строку дії договору?",
-                        acceptedAnswer: {
-                            "@type": "Answer",
-                            text: "Ні. Стаття 762 Цивільного кодексу України забороняє одностороннє підвищення орендної плати. Зміна можлива лише за письмовою згодою обох сторін і не частіше одного разу на рік.",
-                        },
-                    },
-                    {
-                        "@type": "Question",
-                        name: "Що робити, якщо орендодавець відмовляється повертати заставу?",
-                        acceptedAnswer: {
-                            "@type": "Answer",
-                            text: "Шаблон передбачає право орендаря вимагати повернення застави у подвійному розмірі, якщо кошти утримуються без обґрунтованих підстав. Якщо сторони не досягають згоди, питання вирішується в судовому порядку.",
-                        },
-                    },
-                    {
-                        "@type": "Question",
-                        name: "Чи є цей шаблон готовим юридично чинним документом?",
-                        acceptedAnswer: {
-                            "@type": "Answer",
-                            text: "Це зразок із посиланнями на статті Цивільного кодексу України. Він стає чинним договором лише після того, як сторони заповнять усі реквізити, узгодять умови та власноручно підпишуть кожен примірник.",
-                        },
-                    },
-                ],
+                // ті самі питання, що й у видимому FAQ — розмітка має збігатися з текстом на сторінці
+                mainEntity: faqs.map((f) => ({
+                    "@type": "Question",
+                    name: f.q,
+                    acceptedAnswer: { "@type": "Answer", text: f.a },
+                })),
             },
         ],
     };
