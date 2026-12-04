@@ -131,9 +131,9 @@ export function BudgetCheck({ avgMonthly }: { avgMonthly: number }) {
 export function BotSearchCard({ rent }: { rent: number }) {
     return (
         <section className="bg-peach-tint rounded-[18px] md:rounded-card p-4 md:p-6 flex flex-col gap-3">
-            <h2 className="m-0 text-base md:text-lg font-bold">Шукати квартири до {fmt(rent)} грн</h2>
+            <h2 className="m-0 text-base md:text-lg font-bold">Нові квартири до {fmt(rent)} грн — у Telegram</h2>
             <p className="m-0 text-[15px] leading-[1.55] text-muted">
-                🏠 FoxFlat знаходить нові оголошення кожні 15 хвилин — налаштуйте фільтри та отримуйте сповіщення відразу.
+                🏠 FoxFlat моніторить платформи кожні 15 хвилин і надсилає нові оголошення — налаштуйте фільтри та отримуйте сповіщення відразу.
             </p>
             <a
                 href="https://t.me/FoxFlat_bot?start=website_calc"

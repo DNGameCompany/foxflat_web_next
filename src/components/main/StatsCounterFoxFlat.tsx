@@ -7,7 +7,7 @@ const STATS = [
     { value: 2400, suffix: '+',   label: 'активних користувачів',       mobileOrder: 'order-4', tint: true },
     { value: 22,   suffix: '',    label: 'міст України',                mobileOrder: 'order-3', tint: false },
     { value: 180,  suffix: '+',   label: 'нових оголошень щодня',       mobileOrder: 'order-1', tint: true },
-    { value: 15,   suffix: ' хв', label: 'інтервал перевірки платформ', mobileOrder: 'order-2', tint: false },
+    { value: 15,   suffix: ' хв', label: 'інтервал моніторингу платформ', mobileOrder: 'order-2', tint: false },
 ];
 
 const DURATION = 1000; // мс, ease-out cubic

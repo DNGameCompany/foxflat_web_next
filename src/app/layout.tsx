@@ -14,7 +14,7 @@ const roboto = Roboto({
 export const metadata: Metadata = {
     metadataBase: new URL('https://foxflat.com.ua'),
     title: 'FoxFlat — Telegram-бот, який сповіщає про нові оголошення оренди квартир',
-    description: 'FoxFlat — Telegram-бот, який надсилає нові оголошення про оренду квартир за твоїми фільтрами у 22 містах України. Платформи перевіряються кожні 15 хвилин.',
+    description: 'FoxFlat — Telegram-бот, який надсилає нові оголошення про оренду квартир за твоїми фільтрами у 22 містах України. Моніторинг платформ — кожні 15 хвилин.',
 }
 
 export default function RootLayout({

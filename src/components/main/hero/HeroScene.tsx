@@ -130,7 +130,7 @@ export default function HeroScene() {
                     />
                 </span>
                 <span className="flex flex-col gap-px">
-                    <span className="text-[15px] font-bold">FoxFlat перевіряє</span>
+                    <span className="text-[15px] font-bold">FoxFlat моніторить</span>
                     <span className="text-[13px] text-accent-text">сайти з оголошеннями</span>
                 </span>
             </div>
@@ -170,7 +170,7 @@ export default function HeroScene() {
                 );
             })}
 
-            {/* Статус перевірки */}
+            {/* Статус моніторингу */}
             <div className="absolute z-[2] flex gap-2.5 items-center bg-surface border border-line rounded-full px-3.5 py-2 text-[13px] text-muted shadow-[0_6px_18px_rgba(34,34,46,0.06)]" style={{ left: 770, top: 628 }}>
                 <span className="ff-blink w-2 h-2 rounded-full bg-accent" />
                 <span><strong className="text-ink">Моніторинг</strong> кожні 15 хвилин</span>
