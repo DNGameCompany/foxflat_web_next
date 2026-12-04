@@ -291,7 +291,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                     <Breadcrumbs items={[{ name: "Головна", href: "/" }, { name: "Договір оренди" }]} />
 
                     <div className="flex flex-col gap-2.5 max-w-[820px]">
-                        <h1 className="m-0 text-[28px] md:text-[40px] leading-[1.15] font-bold tracking-[-0.01em]">Договір оренди квартири — шаблон PDF</h1>
+                        <h1 className="m-0 text-[28px] md:text-[40px] leading-[1.15] font-bold tracking-[-0.01em]">Договір оренди квартири — шаблон PDF і Word</h1>
                         <p className="m-0 text-base md:text-lg leading-[1.6] text-muted">
                             Типова форма за гл. 59 § 2 Цивільного кодексу України: сам договір, опис майна, акти
                             прийому-передачі та повернення — 9 сторінок, готові до заповнення.
@@ -425,7 +425,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                     <div className="bg-surface border border-line rounded-card p-6 flex flex-col gap-2.5">
                         <h2 className="m-0 text-xl font-bold">Як користуватись цим шаблоном</h2>
                         <p className="m-0 text-[15px] leading-[1.65] text-muted">
-                            Завантажте PDF, роздрукуйте у двох примірниках і заповніть порожні поля разом з другою
+                            Завантажте PDF або Word (його можна заповнити на комп&#39;ютері), роздрукуйте у двох примірниках і заповніть порожні поля разом з другою
                             стороною ще до передачі грошей. Зверніть особливу увагу на три моменти:
                         </p>
                         <ul className="m-0 pl-5 list-disc flex flex-col gap-1.5 text-[15px] leading-[1.6] text-[#3D3D4D]">
