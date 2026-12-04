@@ -130,7 +130,7 @@ export function AfterDownloadModal({
 
     const answerSurvey = (v: "yes" | "no") => {
         setAnswer(v);
-        gTag.event({ action: "lawyer_survey", category: "contract_page", label: v === "yes" ? "yes_300_500" : "no" });
+        gTag.event({ action: "lawyer_survey", category: "contract_page", label: v === "yes" ? "yes_300_500" : "no", params: { format } });
         try { localStorage.setItem(SURVEY_KEY, v); } catch {}
     };
 
@@ -170,7 +170,7 @@ export function AfterDownloadModal({
                     text="Витяг з реєстру покаже власника, арешти й обтяження."
                     action={
                         <Link href="/blog/yak-perevirty-vlasnyka-kvartyry-pered-orendoyu" className={rowBtn(true)}
-                              onClick={() => gTag.event({ action: "after_download_click", category: "contract_page", label: "check_owner" })}>
+                              onClick={() => gTag.event({ action: "after_download_click", category: "contract_page", label: "check_owner", params: { format } })}>
                             Перевірити
                         </Link>
                     }
@@ -182,7 +182,7 @@ export function AfterDownloadModal({
                     text="Розкажіть про свій сервіс орендарям, які щойно завантажили договір."
                     action={
                         <Link href="/contacts" className={rowBtn(false)}
-                              onClick={() => gTag.event({ action: "after_download_click", category: "contract_page", label: "ad_placeholder" })}>
+                              onClick={() => gTag.event({ action: "after_download_click", category: "contract_page", label: "ad_placeholder", params: { format } })}>
                             Розмістити
                         </Link>
                     }
@@ -193,7 +193,7 @@ export function AfterDownloadModal({
                     text="Бот надсилає нові оголошення в Telegram."
                     action={
                         <a href="https://t.me/FoxFlat_bot?start=website_contract" target="_blank" rel="noopener noreferrer" className={rowBtn(false)}
-                           onClick={() => gTag.event({ action: "click_telegram_bot", category: "contract_page", label: "after_download_modal" })}>
+                           onClick={() => gTag.event({ action: "click_telegram_bot", category: "contract_page", label: "after_download_modal", params: { format } })}>
                             Запустити
                         </a>
                     }

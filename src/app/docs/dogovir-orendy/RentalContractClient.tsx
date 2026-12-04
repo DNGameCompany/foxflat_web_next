@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import HeaderFoxFlat from "@/src/components/HeaderFoxFlat";
@@ -99,6 +99,19 @@ function FaqItem({ item }: { item: (typeof faqs)[0] }) {
     );
 }
 
+/** Звідки натиснули «Завантажити»: кнопка в блоці завантаження чи клік по превʼю. */
+type DownloadSource = "main_button" | "preview";
+/** Як людина отримала файл: автоматично після очікування, вручну «Натисніть сюди» чи «Завантажити ще раз». */
+type DownloadMethod = "auto" | "manual" | "retry";
+/** Чим віддали файл: збереження blob чи відкриття в новій вкладці (якщо fetch упав). */
+type DownloadDelivery = "blob" | "new_tab";
+
+const METHOD_LABEL: Record<DownloadMethod, string> = {
+    auto: "download",
+    manual: "manual fallback click",
+    retry: "retry from modal",
+};
+
 const IconDownload = () => (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
@@ -116,6 +129,8 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
     const [lastFormat, setLastFormat] = useState<ContractFormat>("pdf");
     // формат, обраний плашками в блоці завантаження (за замовчуванням PDF)
     const [format, setFormat] = useState<ContractFormat>("pdf");
+    // звідки був останній клік «Завантажити» — для параметра source у подіях
+    const lastSource = useRef<DownloadSource>("main_button");
     const [showDownloadModal, setShowDownloadModal] = useState(false);
     const [showThanksModal, setShowThanksModal] = useState(false);
     const [secondsLeft, setSecondsLeft] = useState(DOWNLOAD_WAIT_SECONDS);
@@ -145,12 +160,15 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
     const minutesLeft = limitUntil ? Math.max(1, Math.ceil((limitUntil - now) / 60_000)) : 0;
 
     /** Перевіряє ліміт і, якщо можна, рахує завантаження. */
-    const takeDownloadSlot = (): boolean => {
+    const takeDownloadSlot = (fmt: ContractFormat, method: DownloadMethod): boolean => {
         const reset = limitResetAt();
         if (reset) {
             setNow(Date.now());
             setLimitUntil(reset);
-            gTag.event({ action: "contract_download_limit", category: "contract_page", label: "blocked" });
+            gTag.event({
+                action: "contract_download_limit", category: "contract_page", label: "blocked",
+                params: { format: fmt, method, source: lastSource.current },
+            });
             return false;
         }
         setNow(Date.now());
@@ -181,31 +199,35 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
         URL.revokeObjectURL(url);
     };
 
-    const trackDownload = (format: ContractFormat, label: string) => {
+    /** Файл отримано. label лишаємо старого вигляду, щоб не ламати історію в GA; структуровані дані — у params. */
+    const trackDownload = (format: ContractFormat, method: DownloadMethod, delivery: DownloadDelivery) => {
         logContractDownload();
+        let label = METHOD_LABEL[method];
+        if (delivery === "new_tab") label += method === "auto" ? " fallback" : " window.open";
         gTag.event({
             action: "download_contract_template",
             category: "contract_page",
             label: format === "docx" ? `Word ${label}` : `PDF template ${label}`,
+            params: { format, method, delivery, source: lastSource.current },
         });
     };
 
     /** Завантаження без очікування — «Натисніть сюди» і «Завантажити ще раз». */
-    const downloadNow = async (format: ContractFormat, label: string) => {
+    const downloadNow = async (format: ContractFormat, method: DownloadMethod) => {
         try {
             const res = await fetch(urlFor(format), { credentials: "same-origin" });
             if (!res.ok) throw new Error("Download failed");
             saveBlob(await res.blob(), format);
-            trackDownload(format, label);
+            trackDownload(format, method, "blob");
         } catch {
             window.open(urlFor(format), "_blank", "noopener,noreferrer");
-            trackDownload(format, `${label} window.open`);
+            trackDownload(format, method, "new_tab");
         }
     };
 
     const handleManualDownloadClick = async () => {
         const format = downloading ?? lastFormat;
-        await downloadNow(format, "manual fallback click");
+        await downloadNow(format, "manual");
         setShowDownloadModal(false);
         setDownloading(null);
         setShowThanksModal(true);
@@ -213,16 +235,22 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
 
     /** «Завантажити ще раз» з вікна після завантаження — теж у межах ліміту. */
     const handleRetry = () => {
-        if (!takeDownloadSlot()) {
+        if (!takeDownloadSlot(lastFormat, "retry")) {
             setShowThanksModal(false);
             return;
         }
-        downloadNow(lastFormat, "retry from modal");
+        downloadNow(lastFormat, "retry");
     };
 
-    const handleDownload = async (format: ContractFormat) => {
+    const handleDownload = async (format: ContractFormat, source: DownloadSource) => {
         if (downloading) return;
-        if (!takeDownloadSlot()) return;
+        lastSource.current = source;
+        // сам клік — окремо від факту отримання файлу, щоб бачити відвал під час очікування
+        gTag.event({
+            action: "contract_download_click", category: "contract_page", label: `${format}_${source}`,
+            params: { format, source },
+        });
+        if (!takeDownloadSlot(format, "auto")) return;
         setDownloading(format);
         setLastFormat(format);
         setShowDownloadModal(true);
@@ -233,10 +261,10 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
             const [res] = await Promise.all([fetch(urlFor(format), { credentials: "same-origin" }), minDelay]);
             if (!res.ok) throw new Error("Download failed");
             saveBlob(await res.blob(), format);
-            trackDownload(format, "download");
+            trackDownload(format, "auto", "blob");
         } catch {
             window.open(urlFor(format), "_blank", "noopener,noreferrer");
-            trackDownload(format, "download fallback");
+            trackDownload(format, "auto", "new_tab");
         } finally {
             setShowDownloadModal(false);
             setDownloading(null);
@@ -285,7 +313,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                                         const on = format === o.value;
                                         return (
                                             <button key={o.value} type="button" role="radio" aria-checked={on}
-                                                    onClick={() => { setFormat(o.value); gTag.event({ action: "contract_format_select", category: "contract_page", label: o.value }); }}
+                                                    onClick={() => { setFormat(o.value); gTag.event({ action: "contract_format_select", category: "contract_page", label: o.value, params: { format: o.value } }); }}
                                                     className={`min-h-11 rounded-[10px] flex flex-col items-center justify-center leading-tight transition-colors ${
                                                         on ? "bg-ink text-white" : "text-ink hover:bg-line/60"
                                                     }`}>
@@ -295,7 +323,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                                         );
                                     })}
                                 </div>
-                                <button type="button" onClick={() => handleDownload(format)} disabled={!!downloading || limited}
+                                <button type="button" onClick={() => handleDownload(format, "main_button")} disabled={!!downloading || limited}
                                         className={buttonClass("primary", "lg", "w-full text-[17px] gap-2.5")}>
                                     <IconDownload />
                                     {downloading ? "Завантаження…" : `Завантажити ${format === "pdf" ? "PDF" : "Word"}`}
@@ -311,7 +339,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                                 <h2 className="m-0 mb-1.5 text-[15px] font-bold">Що входить у файл</h2>
                                 {DOC_SECTIONS.map((s, i) => (
                                     <button key={s.title} type="button"
-                                            onClick={() => { setPageIndex(QUICK_JUMP[i].page - 1); gTag.event({ action: "preview_page_view", category: "contract_page", label: s.title }); }}
+                                            onClick={() => { setPageIndex(QUICK_JUMP[i].page - 1); gTag.event({ action: "preview_page_view", category: "contract_page", label: s.title, params: { page_number: QUICK_JUMP[i].page, source: "quick_jump" } }); }}
                                             className="min-h-11 py-2 flex justify-between items-center gap-3 text-left border-t border-[#F3F0EE] hover:text-accent-text-2">
                                         <span className="flex flex-col">
                                             <span className="text-[15px] font-medium">{s.title}</span>
@@ -346,7 +374,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                         {/* ── Перегляд ── */}
                         <div className="order-2 lg:order-none lg:col-start-1 lg:row-start-1 min-w-0">
                             <ContractPreview index={pageIndex} onIndex={setPageIndex} format={format}
-                                             onDownload={() => handleDownload(format)} downloading={!!downloading || limited} />
+                                             onDownload={() => handleDownload(format, "preview")} downloading={!!downloading || limited} />
                         </div>
                     </div>
                 </div>
