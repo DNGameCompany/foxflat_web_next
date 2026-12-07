@@ -10,9 +10,9 @@ import AdminDashboard from "@/src/components/admin/AdminDashboard";
 import Image from "next/image";
 
 // Тип вкладок
-export type TabKey = "users" | "messages" | "blogs" | "stats" | "channel" | "system";
+export type TabKey = "users" | "messages" | "blogs" | "stats" | "channel" | "social" | "system";
 
-const VALID_TABS: TabKey[] = ["users", "messages", "blogs", "stats", "channel", "system"];
+const VALID_TABS: TabKey[] = ["users", "messages", "blogs", "stats", "channel", "social", "system"];
 const TAB_STORAGE_KEY = "adminActiveTab";
 
 function getSavedTab(): TabKey {

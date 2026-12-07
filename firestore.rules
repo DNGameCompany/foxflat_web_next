@@ -1,0 +1,81 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /blogPosts/{postId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    match /Users/{userId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    match /Users_Filter/{userId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // Відкрита форма відгуків: лишити відгук може будь-хто без авторизації.
+    // create суворо валідується за формою/полями, update/delete — лише для адмінки.
+    match /reviews/{reviewId} {
+      allow read: if true;
+
+      allow create: if request.resource.data.keys().hasOnly(['name', 'text', 'rating', 'date'])
+                    && request.resource.data.name is string
+                    && request.resource.data.name.size() > 0
+                    && request.resource.data.name.size() <= 100
+                    && request.resource.data.text is string
+                    && request.resource.data.text.size() >= 10
+                    && request.resource.data.text.size() <= 500
+                    && request.resource.data.rating is int
+                    && request.resource.data.rating >= 1
+                    && request.resource.data.rating <= 5
+                    && request.resource.data.date == request.time;
+
+      allow update, delete: if request.auth != null;
+    }
+
+    match /TGChanel/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // Контент-план соцмереж: лише адмінка.
+    match /socialPosts/{postId} {
+      allow read, write: if request.auth != null;
+    }
+
+    match /config/{document} {
+      allow read, write: if true;
+    }
+
+    // ── Лічильник завантажень договору ──
+    match /stats/contract_downloads {
+      allow read: if true;
+      allow write: if request.resource.data.keys().hasOnly(['count', 'lastDownloadAt'])
+                   && request.resource.data.count is int
+                   && request.resource.data.lastDownloadAt == request.time
+                   && (
+                        (!exists(/databases/$(database)/documents/stats/contract_downloads)
+                          && request.resource.data.count == 1)
+                        ||
+                        (exists(/databases/$(database)/documents/stats/contract_downloads)
+                          && request.resource.data.count == resource.data.count + 1)
+                      );
+    }
+
+    // ── Лог кожного окремого завантаження ──
+    match /contract_downloads_log/{logId} {
+      allow read: if false;
+      allow create: if request.resource.data.keys().hasOnly(['createdAt'])
+                    && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
