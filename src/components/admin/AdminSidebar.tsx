@@ -20,6 +20,7 @@ const tabs: { key: TabKey; label: string }[] = [
     { key: "blogs",    label: "Блоги" },
     { key: "stats",    label: "Статистика" },
     { key: "channel",  label: "Телеграм канал" },
+    { key: "social",   label: "Соцмережі" },
     { key: "system",   label: "System" },
 ];
 
