@@ -13,26 +13,33 @@ import {
 import { db } from "@/lib/firebase";
 import {
     FORMATS,
+    Material,
+    MaterialInput,
     NETWORKS,
+    NetworkKey,
+    PROD_STATUSES,
+    PUB_STATUSES,
+    Placement,
+    ProdStatus,
+    PubStatus,
     RUBRICS,
     SOCIAL_COLLECTION,
-    STATUSES,
-    SocialPost,
-    SocialPostInput,
-    StatusKey,
     currentMonth,
     dateLabel,
     dedupeKey,
-    emptyPost,
+    emptyMaterial,
+    emptyPlacement,
+    inMonth,
+    isAtRisk,
     isGeneralBacklog,
-    isMonthBacklog,
-    postMonth,
+    isReadyNotScheduled,
     labelOf,
     monthLabel,
-    normalizePost,
+    netShort,
+    normalizeMaterial,
     shiftMonth,
 } from "./socialTypes";
-import SocialPostEditor from "./SocialPostEditor";
+import SocialMaterialEditor from "./SocialMaterialEditor";
 import SocialImport from "./SocialImport";
 import SocialCalendar from "./SocialCalendar";
 
@@ -41,29 +48,19 @@ const SORT_STORAGE_KEY = "adminSocialSort";
 const VIEW_STORAGE_KEY = "adminSocialView";
 
 type ViewKey = "list" | "calendar";
-
-function savedView(): ViewKey {
-    try { return localStorage.getItem(VIEW_STORAGE_KEY) === "calendar" ? "calendar" : "list"; } catch { return "list"; }
-}
-
 type SortKey = "date" | "status";
+type QuickKey = "" | "readyNotScheduled" | "atRisk";
 
-/** «Активні» — усе, що ще не опубліковано й не скасовано. */
-const ACTIVE_STATUSES: StatusKey[] = ["idea", "in_progress", "ready", "scheduled"];
-const statusRank = (s: StatusKey) => STATUSES.findIndex((x) => x.key === s);
-
-function savedSort(): SortKey {
-    try { return localStorage.getItem(SORT_STORAGE_KEY) === "status" ? "status" : "date"; } catch { return "date"; }
+function load<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+    try {
+        const v = localStorage.getItem(key) as T | null;
+        return v && allowed.includes(v) ? v : fallback;
+    } catch { return fallback; }
 }
 
-const byDate = (a: SocialPost, b: SocialPost) => {
-    if (a.date !== b.date) {
-        if (!a.date) return 1;
-        if (!b.date) return -1;
-        return a.date.localeCompare(b.date);
-    }
-    return a.code.localeCompare(b.code, "uk", { numeric: true });
-};
+function save(key: string, value: string) {
+    try { localStorage.setItem(key, value); } catch {}
+}
 
 function savedMonth() {
     try {
@@ -73,148 +70,163 @@ function savedMonth() {
     return currentMonth();
 }
 
+const prodRank = (s: ProdStatus) => PROD_STATUSES.findIndex((x) => x.key === s);
+
+/** Найраніша дата публікації в місяці (для сортування); без дат — у кінець. */
+const firstDate = (m: Material, month: string) =>
+    m.placements.map((p) => p.date).filter((d) => d.startsWith(month)).sort()[0] ?? "9999";
+
 const selectCls =
     "bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-orange-500";
 
 export default function SocialTab() {
-    const [posts, setPosts] = useState<SocialPost[]>([]);
+    const [materials, setMaterials] = useState<Material[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [month, setMonthState] = useState<string>(savedMonth);
-    const [network, setNetwork] = useState("");
+    const [view, setViewState] = useState<ViewKey>(() => load(VIEW_STORAGE_KEY, ["list", "calendar"], "list"));
+    const [sort, setSortState] = useState<SortKey>(() => load(SORT_STORAGE_KEY, ["date", "status"], "date"));
+    const [network, setNetwork] = useState<"" | NetworkKey>("");
     const [rubric, setRubric] = useState("");
     const [format, setFormat] = useState("");
-    const [statuses, setStatuses] = useState<StatusKey[]>([]);
-    const [sort, setSortState] = useState<SortKey>(savedSort);
-    const [view, setViewState] = useState<ViewKey>(savedView);
-    const [editing, setEditing] = useState<{ id: string | null; data: SocialPostInput } | null>(null);
+    const [prodStatus, setProdStatus] = useState<"" | ProdStatus>("");
+    const [pubStatus, setPubStatus] = useState<"" | PubStatus>("");
+    const [quick, setQuick] = useState<QuickKey>("");
+    const [editing, setEditing] = useState<{ id: string | null; data: MaterialInput } | null>(null);
     const [importOpen, setImportOpen] = useState(false);
 
-    const setView = (v: ViewKey) => {
-        setViewState(v);
-        try { localStorage.setItem(VIEW_STORAGE_KEY, v); } catch {}
-    };
-
-    const openPost = (p: SocialPost) => setEditing({ id: p.id, data: { ...emptyPost(), ...p } });
-
-    const setSort = (v: SortKey) => {
-        setSortState(v);
-        try { localStorage.setItem(SORT_STORAGE_KEY, v); } catch {}
-    };
-
-    const toggleStatus = (k: StatusKey) =>
-        setStatuses((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
-
-    // Значення випадайки статусів, похідне від вибраних чипів.
-    const statusPreset =
-        statuses.length === 0 ? ""
-        : statuses.length === 1 ? statuses[0]
-        : statuses.length === ACTIVE_STATUSES.length && ACTIVE_STATUSES.every((k) => statuses.includes(k)) ? "active"
-        : "custom";
-
-    const applyStatusPreset = (v: string) => {
-        if (v === "") setStatuses([]);
-        else if (v === "active") setStatuses(ACTIVE_STATUSES);
-        else if (v !== "custom") setStatuses([v as StatusKey]);
-    };
-
-    const setMonth = (m: string) => {
-        setMonthState(m);
-        try { localStorage.setItem(MONTH_STORAGE_KEY, m); } catch {}
-    };
+    const setMonth = (m: string) => { setMonthState(m); save(MONTH_STORAGE_KEY, m); };
+    const setView = (v: ViewKey) => { setViewState(v); save(VIEW_STORAGE_KEY, v); };
+    const setSort = (v: SortKey) => { setSortState(v); save(SORT_STORAGE_KEY, v); };
 
     useEffect(() => {
         const un = onSnapshot(
             collection(db, SOCIAL_COLLECTION),
             (snap) => {
-                setPosts(snap.docs.map((d) => ({ ...(d.data() as Omit<SocialPost, "id">), id: d.id })));
+                setMaterials(snap.docs.map((d) => {
+                    const data = d.data();
+                    return { ...normalizeMaterial(data), id: d.id, createdAt: data.createdAt, updatedAt: data.updatedAt };
+                }));
                 setLoading(false);
             },
-            (e) => {
-                setError(e.message);
-                setLoading(false);
-            },
+            (e) => { setError(e.message); setLoading(false); },
         );
         return () => un();
     }, []);
 
-    // Місяці, у яких є пости, + поточний вибраний — для швидкого переходу.
+    // ── Вибірки ──────────────────────────────────────────────────────────
+
     const months = useMemo(() => {
-        const set = new Set(posts.map(postMonth).filter(Boolean));
-        set.add(month);
-        set.add(currentMonth());
+        const set = new Set<string>([month, currentMonth()]);
+        materials.forEach((m) => {
+            if (m.month) set.add(m.month);
+            m.placements.forEach((p) => { if (p.date) set.add(p.date.slice(0, 7)); });
+        });
         return Array.from(set).sort();
-    }, [posts, month]);
+    }, [materials, month]);
 
-    /** Усі пости місяця: з датою + беклог місяця. */
-    const monthAll = useMemo(() => posts.filter((p) => postMonth(p) === month), [posts, month]);
-    const monthPosts = useMemo(() => monthAll.filter((p) => p.date), [monthAll]);
-    const monthBacklog = useMemo(() => posts.filter((p) => isMonthBacklog(p, month)), [posts, month]);
-    const generalBacklog = useMemo(() => posts.filter(isGeneralBacklog), [posts]);
+    const monthMaterials = useMemo(() => materials.filter((m) => inMonth(m, month)), [materials, month]);
+    const generalBacklog = useMemo(() => materials.filter(isGeneralBacklog), [materials]);
 
-    const counts = useMemo(() => {
-        const c: Record<string, number> = {};
-        monthAll.forEach((p) => { c[p.status] = (c[p.status] ?? 0) + 1; });
-        return c;
-    }, [monthAll]);
-
-    const applyFilters = useMemo(
-        () => (list: SocialPost[]) =>
-            list
-                .filter((p) => !network || p.networks.includes(network as SocialPost["networks"][number]))
-                .filter((p) => !rubric || p.rubric === rubric)
-                .filter((p) => !format || p.format === format)
-                .filter((p) => !statuses.length || statuses.includes(p.status))
-                .sort((a, b) =>
-                    sort === "status" ? statusRank(a.status) - statusRank(b.status) || byDate(a, b) : byDate(a, b),
-                ),
-        [network, rubric, format, statuses, sort],
+    /** Публікації, що належать місяцю: з датою в ньому або без дати в матеріалі цього місяця. */
+    const monthPlacements = useMemo(
+        () => monthMaterials.flatMap((m) =>
+            m.placements.filter((p) => p.date.startsWith(month) || (!p.date && m.month === month))),
+        [monthMaterials, month],
     );
 
-    const visible = useMemo(() => applyFilters(monthPosts), [applyFilters, monthPosts]);
-    const monthBacklogVisible = useMemo(() => applyFilters(monthBacklog), [applyFilters, monthBacklog]);
-    const generalBacklogVisible = useMemo(() => applyFilters(generalBacklog), [applyFilters, generalBacklog]);
+    const prodCounts = useMemo(() => {
+        const c: Record<string, number> = {};
+        monthMaterials.forEach((m) => { c[m.status] = (c[m.status] ?? 0) + 1; });
+        return c;
+    }, [monthMaterials]);
 
-    const save = async (id: string | null, data: SocialPostInput) => {
-        const clean = normalizePost(data as unknown as Record<string, unknown>);
-        const now = new Date().toISOString();
-        if (id) await updateDoc(doc(db, SOCIAL_COLLECTION, id), { ...clean, updatedAt: now });
-        else await addDoc(collection(db, SOCIAL_COLLECTION), { ...clean, createdAt: now, updatedAt: now });
-        if (clean.month && clean.month !== month) setMonth(clean.month);
+    const pubCounts = useMemo(() => {
+        const c: Record<string, number> = {};
+        monthPlacements.forEach((p) => { c[p.status] = (c[p.status] ?? 0) + 1; });
+        return c;
+    }, [monthPlacements]);
+
+    const scope = [...monthMaterials, ...generalBacklog];
+    const readyNotScheduledCount = scope.filter(isReadyNotScheduled).length;
+    const atRiskCount = scope.filter((m) => isAtRisk(m)).length;
+
+    // ── Фільтри ─────────────────────────────────────────────────────────
+
+    const showPlacement = useMemo(
+        () => (p: Placement) => (!network || p.network === network) && (!pubStatus || p.status === pubStatus),
+        [network, pubStatus],
+    );
+
+    const applyFilters = useMemo(
+        () => (list: Material[]) =>
+            list
+                .filter((m) => !rubric || m.rubric === rubric)
+                .filter((m) => !format || m.format === format)
+                .filter((m) => !prodStatus || m.status === prodStatus)
+                .filter((m) => !(network || pubStatus) || m.placements.some(showPlacement))
+                .filter((m) => quick !== "readyNotScheduled" || isReadyNotScheduled(m))
+                .filter((m) => quick !== "atRisk" || isAtRisk(m))
+                .sort((a, b) =>
+                    (sort === "status" ? prodRank(a.status) - prodRank(b.status) : 0) ||
+                    firstDate(a, month).localeCompare(firstDate(b, month)) ||
+                    a.code.localeCompare(b.code, "uk", { numeric: true })),
+        [rubric, format, prodStatus, network, pubStatus, quick, sort, month, showPlacement],
+    );
+
+    const visible = useMemo(() => applyFilters(monthMaterials), [applyFilters, monthMaterials]);
+    const backlogVisible = useMemo(() => applyFilters(generalBacklog), [applyFilters, generalBacklog]);
+    const calendarMaterials = useMemo(() => applyFilters(materials), [applyFilters, materials]);
+
+    const filtersActive = network || rubric || format || prodStatus || pubStatus || quick;
+    const resetFilters = () => {
+        setNetwork(""); setRubric(""); setFormat(""); setProdStatus(""); setPubStatus(""); setQuick("");
     };
 
-    const remove = async (id: string) => {
-        await deleteDoc(doc(db, SOCIAL_COLLECTION, id));
-    };
+    // ── Запис ───────────────────────────────────────────────────────────
 
-    /** Перетягування в календарі: на дату, у беклог місяця або загальний. */
-    const moveTo = async (id: string, date: string, toMonth: string) => {
-        const post = posts.find((p) => p.id === id);
-        if (!post || (post.date === date && (post.month || "") === toMonth)) return;
+    const write = async (id: string, patch: Partial<MaterialInput>) => {
         try {
-            await updateDoc(doc(db, SOCIAL_COLLECTION, id), {
-                date,
-                month: toMonth,
-                updatedAt: new Date().toISOString(),
-            });
+            await updateDoc(doc(db, SOCIAL_COLLECTION, id), { ...patch, updatedAt: new Date().toISOString() });
         } catch (e) {
             setError(e instanceof Error ? e.message : String(e));
         }
     };
 
-    const quickStatus = async (id: string, s: StatusKey) => {
-        await updateDoc(doc(db, SOCIAL_COLLECTION, id), { status: s, updatedAt: new Date().toISOString() });
+    const saveMaterial = async (id: string | null, data: MaterialInput) => {
+        const clean = normalizeMaterial(data as unknown as Record<string, unknown>);
+        const now = new Date().toISOString();
+        if (id) await updateDoc(doc(db, SOCIAL_COLLECTION, id), { ...clean, updatedAt: now });
+        else await addDoc(collection(db, SOCIAL_COLLECTION), { ...clean, createdAt: now, updatedAt: now });
+        if (clean.month && !inMonth({ ...clean, id: "" }, month)) setMonth(clean.month);
     };
 
-    /** Імпорт: пропускає пости, у яких такий самий місяць + код уже є в базі. */
-    const importPosts = async (items: SocialPostInput[]) => {
-        const existing = new Set(posts.filter((p) => p.code).map(dedupeKey));
+    const updatePlacement = (m: Material, placementId: string, patch: Partial<Placement>, extra: Partial<MaterialInput> = {}) =>
+        write(m.id, { ...extra, placements: m.placements.map((p) => (p.id === placementId ? { ...p, ...patch } : p)) });
+
+    const movePlacement = (materialId: string, placementId: string, date: string, toMonth: string) => {
+        const m = materials.find((x) => x.id === materialId);
+        const p = m?.placements.find((x) => x.id === placementId);
+        if (!m || !p) return;
+        // На день: місяць матеріалу не чіпаємо, якщо він уже є. У беклог: матеріал переїжджає в цей беклог.
+        const newMonth = date ? m.month || toMonth : toMonth;
+        if (p.date === date && m.month === newMonth) return;
+        updatePlacement(m, placementId, { date }, { month: newMonth });
+    };
+
+    const moveMaterial = (materialId: string, toMonth: string) => {
+        const m = materials.find((x) => x.id === materialId);
+        if (m && m.month !== toMonth) write(m.id, { month: toMonth });
+    };
+
+    const importMaterials = async (items: MaterialInput[]) => {
+        const existing = new Set(materials.filter((m) => m.code).map(dedupeKey));
         const fresh = items.filter((i) => !i.code || !existing.has(dedupeKey(i)));
         const now = new Date().toISOString();
         for (let i = 0; i < fresh.length; i += 400) {
             const batch = writeBatch(db);
-            fresh.slice(i, i + 400).forEach((p) => {
-                batch.set(doc(collection(db, SOCIAL_COLLECTION)), { ...p, createdAt: now, updatedAt: now });
+            fresh.slice(i, i + 400).forEach((m) => {
+                batch.set(doc(collection(db, SOCIAL_COLLECTION)), { ...m, createdAt: now, updatedAt: now });
             });
             await batch.commit();
         }
@@ -222,8 +234,8 @@ export default function SocialTab() {
     };
 
     const exportMonth = () => {
-        const data = monthAll.map((p) => {
-            const rest: Partial<SocialPost> = { ...p };
+        const data = monthMaterials.map((m) => {
+            const rest: Partial<Material> = { ...m };
             delete rest.id;
             delete rest.createdAt;
             delete rest.updatedAt;
@@ -238,72 +250,104 @@ export default function SocialTab() {
         URL.revokeObjectURL(url);
     };
 
-    const renderRow = (p: SocialPost) => (
-        <li
-            className="flex flex-col md:flex-row md:items-center gap-2 md:gap-4 px-4 py-3 hover:bg-neutral-800/50 cursor-pointer"
-            onClick={() => openPost(p)}>
-            <div className="flex items-center gap-2 md:w-40 shrink-0 text-sm">
-                <span className={p.date ? "text-white" : "text-neutral-500"}>{dateLabel(p.date)}</span>
-                {p.code && <span className="font-mono text-orange-300">{p.code}</span>}
-            </div>
+    const openMaterial = (m: Material) => {
+        const data: Partial<Material> = { ...m };
+        delete data.id;
+        delete data.createdAt;
+        delete data.updatedAt;
+        setEditing({ id: m.id, data: data as MaterialInput });
+    };
 
-            <div className="flex-1 min-w-0">
-                <p className="font-medium truncate">{p.title || <span className="text-neutral-500">Без назви</span>}</p>
-                {p.hook && <p className="text-sm text-neutral-400 truncate">{p.hook}</p>}
-            </div>
+    const createAt = (date: string, toMonth: string) => {
+        const base = emptyMaterial(date ? date.slice(0, 7) : toMonth);
+        if (date) base.placements = [emptyPlacement(network || "instagram", date)];
+        setEditing({ id: null, data: base });
+    };
 
-            <div className="flex flex-wrap items-center gap-1.5 text-xs shrink-0">
-                <span className="px-2 py-0.5 rounded bg-neutral-800 text-neutral-300">{labelOf(FORMATS, p.format)}</span>
-                <span className="px-2 py-0.5 rounded bg-neutral-800 text-neutral-300">{labelOf(RUBRICS, p.rubric)}</span>
-                {p.networks.map((n) => (
-                    <span key={n} className="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 font-mono">
-                        {NETWORKS.find((x) => x.key === n)?.short}
-                    </span>
-                ))}
-            </div>
+    // ── Рендер списку ───────────────────────────────────────────────────
 
-            <select value={p.status}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => quickStatus(p.id, e.target.value as StatusKey)}
-                    className={`text-xs rounded-full px-3 py-1 border-0 cursor-pointer md:w-36 shrink-0
-                        ${STATUSES.find((s) => s.key === p.status)?.cls}`}>
-                {STATUSES.map((s) => (
-                    <option key={s.key} value={s.key} className="bg-neutral-900 text-white no-underline">{s.label}</option>
-                ))}
-            </select>
+    const placementPill = (m: Material, p: Placement) => {
+        const st = PUB_STATUSES.find((s) => s.key === p.status);
+        return (
+            <span key={p.id} onClick={(e) => e.stopPropagation()}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-950/50 pl-2 pr-1 py-0.5 text-xs
+                      ${showPlacement(p) ? "" : "opacity-40"}`}>
+                <span className="font-mono font-semibold text-orange-300">{netShort(p.network)}</span>
+                <span className={p.date ? "text-neutral-200" : "text-neutral-500"}>{dateLabel(p.date)}</span>
+                <select value={p.status}
+                        onChange={(e) => updatePlacement(m, p.id, { status: e.target.value as PubStatus })}
+                        title={st?.hint}
+                        className={`rounded-full px-2 py-0.5 border-0 cursor-pointer text-xs ${st?.cls}`}>
+                    {PUB_STATUSES.map((s) => (
+                        <option key={s.key} value={s.key} className="bg-neutral-900 text-white no-underline">{s.label}</option>
+                    ))}
+                </select>
+            </span>
+        );
+    };
+
+    const renderRow = (m: Material) => (
+        <li className="px-4 py-3 hover:bg-neutral-800/50 cursor-pointer space-y-2" onClick={() => openMaterial(m)}>
+            <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-4">
+                <div className="flex-1 min-w-0">
+                    <p className="font-medium truncate">
+                        {m.code && <span className="font-mono text-orange-300 mr-2">{m.code}</span>}
+                        {m.title || <span className="text-neutral-500">Без назви</span>}
+                    </p>
+                    {m.hook && <p className="text-sm text-neutral-400 truncate">{m.hook}</p>}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs shrink-0">
+                    <span className="px-2 py-0.5 rounded bg-neutral-800 text-neutral-300">{labelOf(FORMATS, m.format)}</span>
+                    <span className="px-2 py-0.5 rounded bg-neutral-800 text-neutral-300">{labelOf(RUBRICS, m.rubric)}</span>
+                </div>
+                <select value={m.status}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => write(m.id, { status: e.target.value as ProdStatus })}
+                        title="Статус виробництва"
+                        className={`text-xs rounded-full px-3 py-1 border-0 cursor-pointer md:w-32 shrink-0
+                            ${PROD_STATUSES.find((s) => s.key === m.status)?.cls}`}>
+                    {PROD_STATUSES.map((s) => (
+                        <option key={s.key} value={s.key} className="bg-neutral-900 text-white">{s.label}</option>
+                    ))}
+                </select>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+                {m.placements.length
+                    ? m.placements
+                        .slice()
+                        .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"))
+                        .map((p) => placementPill(m, p))
+                    : <span className="text-xs text-neutral-500">Ще без мережі</span>}
+            </div>
         </li>
     );
 
-    const renderList = (list: SocialPost[]) => (
+    const renderList = (list: Material[]) => (
         <ul className="divide-y divide-neutral-800 border border-neutral-800 rounded-xl overflow-hidden">
-            {list.map((p, i) => (
-                <Fragment key={p.id}>
-                    {sort === "status" && p.status !== list[i - 1]?.status && (
+            {list.map((m, i) => (
+                <Fragment key={m.id}>
+                    {sort === "status" && m.status !== list[i - 1]?.status && (
                         <li className="px-4 py-2 bg-neutral-800/70 text-xs font-semibold uppercase tracking-wide text-neutral-300">
-                            {labelOf(STATUSES, p.status)} · {list.filter((x) => x.status === p.status).length}
+                            {labelOf(PROD_STATUSES, m.status)} · {list.filter((x) => x.status === m.status).length}
                         </li>
                     )}
-                    {renderRow(p)}
+                    {renderRow(m)}
                 </Fragment>
             ))}
         </ul>
     );
 
-    const backlogSection = (title: string, hint: string, list: SocialPost[]) => (
-        <div className="pt-2">
-            <p className="text-sm font-semibold text-neutral-200 mb-2">
-                {title} · {list.length}
-                <span className="font-normal text-neutral-500"> — {hint}</span>
-            </p>
-            {list.length > 0 ? renderList(list) : <p className="text-sm text-neutral-500">Порожньо.</p>}
-        </div>
+    const counterBtn = (key: string, active: boolean, onClick: () => void, cls: string, text: string, title?: string) => (
+        <button key={key} onClick={onClick} title={title} aria-pressed={active}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition ${cls}
+                    ${active ? "ring-2 ring-orange-400" : "opacity-80 hover:opacity-100"}`}>
+            {text}
+        </button>
     );
-
-    const filtersActive = network || rubric || format || statuses.length > 0;
 
     return (
         <div className="space-y-5">
-            {/* Місяць */}
+            {/* Місяць, вигляд, дії */}
             <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-1">
                     <button onClick={() => setMonth(shiftMonth(month, -1))}
@@ -311,7 +355,7 @@ export default function SocialTab() {
                     <select value={month} onChange={(e) => setMonth(e.target.value)} className={`${selectCls} min-w-44 font-semibold`}>
                         {months.map((m) => (
                             <option key={m} value={m}>
-                                {monthLabel(m)} ({posts.filter((p) => postMonth(p) === m).length})
+                                {monthLabel(m)} ({materials.filter((x) => inMonth(x, m)).length})
                             </option>
                         ))}
                     </select>
@@ -329,33 +373,41 @@ export default function SocialTab() {
                 </div>
 
                 <div className="flex flex-wrap gap-2 ml-auto">
-                    <button onClick={() => setEditing({ id: null, data: emptyPost("", month) })}
-                            className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 font-semibold text-sm">
-                        + Пост
-                    </button>
+                    <button onClick={() => createAt("", month)}
+                            className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 font-semibold text-sm">+ Матеріал</button>
                     <button onClick={() => setImportOpen(true)}
                             className="px-4 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-sm">Імпорт JSON</button>
-                    <button onClick={exportMonth} disabled={!monthAll.length}
+                    <button onClick={exportMonth} disabled={!monthMaterials.length}
                             className="px-4 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-sm disabled:opacity-40">Експорт місяця</button>
                 </div>
             </div>
 
-            {/* Статуси: лічильники, клік — фільтр */}
-            <div className="flex flex-wrap gap-2">
-                {STATUSES.map((s) => (
-                    <button key={s.key}
-                            onClick={() => toggleStatus(s.key)}
-                            aria-pressed={statuses.includes(s.key)}
-                            className={`px-3 py-1 rounded-full text-xs font-medium transition ${s.cls}
-                                ${statuses.includes(s.key) ? "ring-2 ring-orange-400" : "opacity-80 hover:opacity-100"}`}>
-                        {s.label}: {counts[s.key] ?? 0}
-                    </button>
-                ))}
+            {/* Лічильники = швидкі фільтри */}
+            <div className="space-y-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-neutral-500 w-24">Виробництво</span>
+                    {PROD_STATUSES.map((s) => counterBtn(s.key, prodStatus === s.key,
+                        () => setProdStatus(prodStatus === s.key ? "" : s.key), s.cls, `${s.label}: ${prodCounts[s.key] ?? 0}`))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-neutral-500 w-24">Публікації</span>
+                    {PUB_STATUSES.map((s) => counterBtn(s.key, pubStatus === s.key,
+                        () => setPubStatus(pubStatus === s.key ? "" : s.key), s.cls, `${s.label}: ${pubCounts[s.key] ?? 0}`, s.hint))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-neutral-500 w-24">Увага</span>
+                    {counterBtn("rns", quick === "readyNotScheduled", () => setQuick(quick === "readyNotScheduled" ? "" : "readyNotScheduled"),
+                        "bg-emerald-500/15 text-emerald-200", `Готово, не заплановано: ${readyNotScheduledCount}`,
+                        "Матеріал готовий, але в якійсь мережі ще чернетка або мережі немає")}
+                    {counterBtn("risk", quick === "atRisk", () => setQuick(quick === "atRisk" ? "" : "atRisk"),
+                        "bg-red-500/15 text-red-200", `Скоро вихід, не готово: ${atRiskCount}`,
+                        "Публікація за ≤ 7 днів (або дата минула), а матеріал ще не готовий")}
+                </div>
             </div>
 
             {/* Фільтри */}
             <div className="flex flex-wrap gap-2 items-center">
-                <select value={network} onChange={(e) => setNetwork(e.target.value)} className={selectCls}>
+                <select value={network} onChange={(e) => setNetwork(e.target.value as "" | NetworkKey)} className={selectCls}>
                     <option value="">Усі мережі</option>
                     {NETWORKS.map((n) => <option key={n.key} value={n.key}>{n.label}</option>)}
                 </select>
@@ -367,26 +419,16 @@ export default function SocialTab() {
                     <option value="">Усі формати</option>
                     {FORMATS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
                 </select>
-                <select value={statusPreset} onChange={(e) => applyStatusPreset(e.target.value)} className={selectCls}>
-                    <option value="">Усі статуси</option>
-                    <option value="active">Активні (без опубл. і скас.)</option>
-                    {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-                    {statusPreset === "custom" && <option value="custom">Кілька ({statuses.length})</option>}
-                </select>
                 {view === "list" && (
-                    <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={selectCls}
-                            aria-label="Сортування">
+                    <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={selectCls} aria-label="Сортування">
                         <option value="date">Сортувати: за датою</option>
-                        <option value="status">Сортувати: за статусом</option>
+                        <option value="status">Сортувати: за виробництвом</option>
                     </select>
                 )}
                 {filtersActive && (
-                    <button onClick={() => { setNetwork(""); setRubric(""); setFormat(""); setStatuses([]); }}
-                            className="text-sm text-orange-300 hover:text-orange-200 px-2">Скинути</button>
+                    <button onClick={resetFilters} className="text-sm text-orange-300 hover:text-orange-200 px-2">Скинути</button>
                 )}
-                <span className="text-sm text-neutral-400 ml-auto">
-                    {visible.length} з {monthPosts.length}
-                </span>
+                <span className="text-sm text-neutral-400 ml-auto">{visible.length} з {monthMaterials.length} матеріалів</span>
             </div>
 
             {error && <p className="text-red-400 text-sm">Помилка Firestore: {error}</p>}
@@ -395,45 +437,43 @@ export default function SocialTab() {
             {!loading && view === "calendar" && (
                 <SocialCalendar
                     month={month}
-                    posts={visible}
-                    monthBacklog={monthBacklogVisible}
-                    generalBacklog={generalBacklogVisible}
-                    onOpen={openPost}
-                    onCreate={(date, m) => setEditing({ id: null, data: emptyPost(date, m) })}
-                    onMove={moveTo}
+                    materials={calendarMaterials}
+                    showPlacement={showPlacement}
+                    onOpen={openMaterial}
+                    onCreate={createAt}
+                    onMovePlacement={movePlacement}
+                    onMoveMaterial={moveMaterial}
                 />
             )}
 
-            {!loading && view === "list" && !visible.length && (
-                <p className="text-neutral-400 py-8 text-center">
-                    {monthPosts.length ? "Нічого не підходить під фільтри." : `На ${monthLabel(month).toLowerCase()} постів ще немає.`}
-                </p>
+            {!loading && view === "list" && (
+                <>
+                    {visible.length > 0 ? renderList(visible) : (
+                        <p className="text-neutral-400 py-8 text-center">
+                            {monthMaterials.length ? "Нічого не підходить під фільтри." : `На ${monthLabel(month).toLowerCase()} матеріалів ще немає.`}
+                        </p>
+                    )}
+                    <div className="pt-2">
+                        <p className="text-sm font-semibold text-neutral-200 mb-2">
+                            Загальний беклог · {backlogVisible.length}
+                            <span className="font-normal text-neutral-500"> — матеріали без місяця й без дат</span>
+                        </p>
+                        {backlogVisible.length > 0 ? renderList(backlogVisible) : <p className="text-sm text-neutral-500">Порожньо.</p>}
+                    </div>
+                </>
             )}
 
-            {/* Список */}
-            {view === "list" && visible.length > 0 && renderList(visible)}
-
-            {!loading && view === "list" && backlogSection(
-                `Беклог · ${monthLabel(month).toLowerCase()}`, "пости цього місяця без дати", monthBacklogVisible)}
-            {!loading && view === "list" && backlogSection(
-                "Загальний беклог", "ідеї без місяця", generalBacklogVisible)}
-
             {editing && (
-                <SocialPostEditor
+                <SocialMaterialEditor
                     initial={editing.data}
                     isNew={!editing.id}
                     onClose={() => setEditing(null)}
-                    onSave={async (data) => { await save(editing.id, data); setEditing(null); }}
-                    onDelete={editing.id ? async () => { await remove(editing.id!); setEditing(null); } : undefined}
+                    onSave={async (data) => { await saveMaterial(editing.id, data); setEditing(null); }}
+                    onDelete={editing.id ? async () => { await deleteDoc(doc(db, SOCIAL_COLLECTION, editing.id!)); setEditing(null); } : undefined}
                 />
             )}
 
-            {importOpen && (
-                <SocialImport
-                    onClose={() => setImportOpen(false)}
-                    onImport={importPosts}
-                />
-            )}
+            {importOpen && <SocialImport onClose={() => setImportOpen(false)} onImport={importMaterials} />}
         </div>
     );
 }

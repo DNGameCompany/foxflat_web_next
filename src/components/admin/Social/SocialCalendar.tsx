@@ -1,35 +1,42 @@
 "use client";
 
 import { useState } from "react";
-import { FORMATS, NETWORKS, STATUSES, SocialPost, labelOf, monthLabel } from "./socialTypes";
+import {
+    FORMATS,
+    Material,
+    PROD_STATUSES,
+    PUB_STATUSES,
+    Placement,
+    isOpen,
+    labelOf,
+    monthLabel,
+    netShort,
+    todayIso,
+} from "./socialTypes";
 
 interface Props {
     /** "YYYY-MM" */
     month: string;
-    /** Відфільтровані пости цього місяця (з датою). */
-    posts: SocialPost[];
-    /** Відфільтровані пости без дати цього місяця. */
-    monthBacklog: SocialPost[];
-    /** Відфільтровані пости без дати й без місяця. */
-    generalBacklog: SocialPost[];
-    onOpen: (post: SocialPost) => void;
-    /** Новий пост: з датою, у беклог місяця (date "", month) або загальний (обидва ""). */
+    /** Матеріали після фільтрів рівня матеріалу. */
+    materials: Material[];
+    /** Чи показувати публікацію (фільтр мережі й статусу публікації). */
+    showPlacement: (p: Placement) => boolean;
+    onOpen: (m: Material) => void;
+    /** Клік по дню: новий матеріал з публікацією на цю дату. "" — новий у беклог (month або загальний). */
     onCreate: (date: string, month: string) => void;
-    /** Перенести пост: на дату, у беклог місяця (date "", month) або загальний (обидва ""). */
-    onMove: (id: string, date: string, month: string) => void;
+    /** Публікацію на дату або в беклог (date ""; month — куди перенести матеріал). */
+    onMovePlacement: (materialId: string, placementId: string, date: string, month: string) => void;
+    /** Матеріал без публікацій — між беклогами. */
+    onMoveMaterial: (materialId: string, month: string) => void;
 }
 
 const WEEK = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"];
 const MONTH_BACKLOG = "backlog:month";
 const GENERAL_BACKLOG = "backlog:general";
-const DND_TYPE = "application/x-foxflat-post";
+const DND_PLACEMENT = "application/x-foxflat-placement";
+const DND_MATERIAL = "application/x-foxflat-material";
 
 const pad = (n: number) => String(n).padStart(2, "0");
-
-function todayIso() {
-    const d = new Date();
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 
 /** Комірки сітки: null — порожні клітинки до 1-го числа й після останнього. */
 function buildCells(month: string): (string | null)[] {
@@ -42,29 +49,49 @@ function buildCells(month: string): (string | null)[] {
     return cells;
 }
 
-const byCode = (a: SocialPost, b: SocialPost) => a.code.localeCompare(b.code, "uk", { numeric: true });
+type Entry = { material: Material; placement: Placement | null };
 
-export default function SocialCalendar({ month, posts, monthBacklog, generalBacklog, onOpen, onCreate, onMove }: Props) {
-    const [dragId, setDragId] = useState<string | null>(null);
+const byCode = (a: Entry, b: Entry) =>
+    a.material.code.localeCompare(b.material.code, "uk", { numeric: true }) ||
+    (a.placement?.network ?? "").localeCompare(b.placement?.network ?? "");
+
+export default function SocialCalendar({
+    month, materials, showPlacement, onOpen, onCreate, onMovePlacement, onMoveMaterial,
+}: Props) {
+    const [dragKey, setDragKey] = useState<string | null>(null);
     const [over, setOver] = useState<string | null>(null);
 
     const cells = buildCells(month);
     const today = todayIso();
 
-    const byDate = new Map<string, SocialPost[]>();
-    posts.forEach((p) => {
-        const list = byDate.get(p.date) ?? [];
-        list.push(p);
-        byDate.set(p.date, list);
-    });
+    // Публікації з датою в цьому місяці.
+    const byDate = new Map<string, Entry[]>();
+    materials.forEach((m) =>
+        m.placements.filter((p) => p.date.startsWith(month) && showPlacement(p)).forEach((p) => {
+            const list = byDate.get(p.date) ?? [];
+            list.push({ material: m, placement: p });
+            byDate.set(p.date, list);
+        }));
     byDate.forEach((list) => list.sort(byCode));
-    const byStatus = (list: SocialPost[]) => [...list].sort((a, b) =>
-        STATUSES.findIndex((s) => s.key === a.status) - STATUSES.findIndex((s) => s.key === b.status) || byCode(a, b));
 
-    /** Обробники зони скидання: день календаря або беклог. */
+    /** Беклог: відкриті публікації без дати + матеріали без жодної публікації. */
+    const backlogOf = (list: Material[]): Entry[] =>
+        list.flatMap((m): Entry[] => {
+            if (!m.placements.length) return [{ material: m, placement: null }];
+            return m.placements.filter((p) => !p.date && isOpen(p) && showPlacement(p)).map((p) => ({ material: m, placement: p }));
+        }).sort(byCode);
+
+    const monthBacklog = backlogOf(materials.filter((m) => m.month === month));
+    // Загальний беклог — матеріали без місяця плану (їхні публікації без дати).
+    const generalBacklog = backlogOf(materials.filter((m) => !m.month));
+
+    const isDay = (t: string) => t !== MONTH_BACKLOG && t !== GENERAL_BACKLOG;
+
     const dropZone = (target: string) => ({
         onDragOver: (e: React.DragEvent) => {
-            if (!e.dataTransfer.types.includes(DND_TYPE)) return;
+            const types = e.dataTransfer.types;
+            const ok = types.includes(DND_PLACEMENT) || (types.includes(DND_MATERIAL) && !isDay(target));
+            if (!ok) return;
             e.preventDefault();
             e.dataTransfer.dropEffect = "move";
             if (over !== target) setOver(target);
@@ -74,65 +101,78 @@ export default function SocialCalendar({ month, posts, monthBacklog, generalBack
         },
         onDrop: (e: React.DragEvent) => {
             e.preventDefault();
-            const id = e.dataTransfer.getData(DND_TYPE);
             setOver(null);
-            setDragId(null);
-            if (!id) return;
-            if (target === GENERAL_BACKLOG) onMove(id, "", "");
-            else if (target === MONTH_BACKLOG) onMove(id, "", month);
-            else onMove(id, target, target.slice(0, 7));
+            setDragKey(null);
+            const toMonth = target === GENERAL_BACKLOG ? "" : target === MONTH_BACKLOG ? month : target.slice(0, 7);
+            const pl = e.dataTransfer.getData(DND_PLACEMENT);
+            if (pl) {
+                const [mid, pid] = pl.split(":");
+                onMovePlacement(mid, pid, isDay(target) ? target : "", toMonth);
+                return;
+            }
+            const mid = e.dataTransfer.getData(DND_MATERIAL);
+            if (mid && !isDay(target)) onMoveMaterial(mid, toMonth);
         },
     });
 
-    const chip = (post: SocialPost) => {
-        const status = STATUSES.find((s) => s.key === post.status);
-        const nets = post.networks.map((n) => NETWORKS.find((x) => x.key === n)?.short).join(" ");
+    const chip = ({ material: m, placement: p }: Entry) => {
+        const key = p ? `${m.id}:${p.id}` : m.id;
+        const pub = p ? PUB_STATUSES.find((s) => s.key === p.status) : null;
+        const prod = PROD_STATUSES.find((s) => s.key === m.status);
+        const others = m.placements.filter((x) => x.id !== p?.id).map((x) => netShort(x.network));
         return (
             <button
-                key={post.id}
+                key={key}
                 type="button"
                 draggable
                 onDragStart={(e) => {
-                    e.dataTransfer.setData(DND_TYPE, post.id);
+                    if (p) e.dataTransfer.setData(DND_PLACEMENT, key);
+                    else e.dataTransfer.setData(DND_MATERIAL, m.id);
                     e.dataTransfer.effectAllowed = "move";
-                    setDragId(post.id);
+                    setDragKey(key);
                 }}
-                onDragEnd={() => { setDragId(null); setOver(null); }}
-                onClick={(e) => { e.stopPropagation(); onOpen(post); }}
-                title={`${post.code ? post.code + " · " : ""}${post.title}\n${labelOf(FORMATS, post.format)} · ${nets} · ${status?.label}\nПеретягни, щоб змінити дату`}
-                className={`w-full text-left rounded-md px-1.5 py-1 text-[11px] leading-tight cursor-grab active:cursor-grabbing
-                    hover:ring-1 hover:ring-orange-400 transition ${status?.cls} ${dragId === post.id ? "opacity-40" : ""}`}
+                onDragEnd={() => { setDragKey(null); setOver(null); }}
+                onClick={(e) => { e.stopPropagation(); onOpen(m); }}
+                title={[
+                    `${m.code ? m.code + " · " : ""}${m.title}`,
+                    `${labelOf(FORMATS, m.format)} · виробництво: ${prod?.label}`,
+                    p ? `${netShort(p.network)}: ${pub?.label}` : "Ще без мережі — додай у формі",
+                    others.length ? `Також: ${others.join(", ")}` : "",
+                    "Перетягни, щоб змінити дату",
+                ].filter(Boolean).join("\n")}
+                className={`w-full text-left rounded-md pl-1.5 pr-1 py-1 text-[11px] leading-tight border-l-4 ${prod?.bar}
+                    cursor-grab active:cursor-grabbing hover:ring-1 hover:ring-orange-400 transition
+                    ${pub ? pub.cls : "bg-neutral-800 text-neutral-300 border-dashed"} ${dragKey === key ? "opacity-40" : ""}`}
             >
                 <span className="flex items-center gap-1">
-                    {post.code && <span className="font-mono font-semibold shrink-0">{post.code}</span>}
-                    <span className="opacity-70 shrink-0">{labelOf(FORMATS, post.format)}</span>
-                    <span className="ml-auto font-mono opacity-60 shrink-0">{nets}</span>
+                    {m.code && <span className="font-mono font-semibold shrink-0">{m.code}</span>}
+                    <span className="font-mono shrink-0 px-1 rounded bg-black/30">{p ? netShort(p.network) : "—"}</span>
+                    {others.length > 0 && <span className="ml-auto font-mono opacity-50 shrink-0">+{others.join(" ")}</span>}
                 </span>
-                <span className="block truncate">{post.title || "Без назви"}</span>
+                <span className="block truncate">{m.title || "Без назви"}</span>
             </button>
         );
     };
 
-    const backlogPanel = (target: string, title: string, list: SocialPost[], create: () => void, hint: string) => (
+    const dropRing = (target: string) => (over === target ? "ring-2 ring-inset ring-orange-400 bg-orange-500/10" : "");
+
+    const backlogPanel = (target: string, title: string, list: Entry[], create: () => void, hint: string) => (
         <section {...dropZone(target)}
                  className={`border border-neutral-800 rounded-xl bg-neutral-900 p-2 transition ${dropRing(target)}`}>
             <div className="flex items-center justify-between px-1 pb-2">
                 <p className="text-sm font-semibold text-neutral-200">{title} · {list.length}</p>
                 <button type="button" onClick={create}
-                        className="text-orange-300 hover:text-orange-200 text-sm px-1" title="Новий пост сюди">+ Ідея</button>
+                        className="text-orange-300 hover:text-orange-200 text-sm px-1" title="Новий матеріал сюди">+ Ідея</button>
             </div>
             <div className="flex flex-col gap-1 lg:max-h-[40vh] lg:overflow-y-auto min-h-12">
-                {byStatus(list).map(chip)}
-                {!list.length && <p className="text-xs text-neutral-500 text-center py-3">{hint}. Перетягни сюди пост</p>}
+                {list.map(chip)}
+                {!list.length && <p className="text-xs text-neutral-500 text-center py-3">{hint}</p>}
             </div>
         </section>
     );
 
-    const dropRing = (target: string) => (over === target ? "ring-2 ring-inset ring-orange-400 bg-orange-500/10" : "");
-
     return (
         <div className="flex flex-col lg:flex-row gap-4 items-start">
-            {/* Сітка місяця */}
             <div className="w-full lg:flex-1 min-w-0 overflow-x-auto">
                 <div className="min-w-[700px] grid grid-cols-7 gap-px bg-neutral-800 border border-neutral-800 rounded-xl overflow-hidden">
                     {WEEK.map((d, i) => (
@@ -149,12 +189,12 @@ export default function SocialCalendar({ month, posts, monthBacklog, generalBack
                             <div key={date}
                                  {...dropZone(date)}
                                  onClick={() => onCreate(date, month)}
-                                 title="Клік по порожньому місцю — новий пост на цей день"
+                                 title="Клік по порожньому місцю — новий матеріал на цей день"
                                  className={`group bg-neutral-900 min-h-28 p-1.5 flex flex-col gap-1 cursor-pointer hover:bg-neutral-800/80 transition ${dropRing(date)}`}>
                                 <div className="flex items-center justify-between">
                                     <span className={`text-xs ${isToday
                                         ? "bg-orange-500 text-white rounded-full w-5 h-5 flex items-center justify-center font-bold"
-                                        : "text-neutral-400"}`}>
+                                        : date < today ? "text-neutral-600" : "text-neutral-400"}`}>
                                         {Number(date.slice(8))}
                                     </span>
                                     <span className="text-orange-300 text-sm opacity-0 group-hover:opacity-100">+</span>
@@ -166,12 +206,19 @@ export default function SocialCalendar({ month, posts, monthBacklog, generalBack
                 </div>
             </div>
 
-            {/* Беклоги: місяця і загальний */}
             <div className="w-full lg:w-72 shrink-0 lg:sticky lg:top-4 flex flex-col gap-3">
-                {backlogPanel(MONTH_BACKLOG, `Беклог · ${monthLabel(month).toLowerCase()}`, monthBacklog,
-                    () => onCreate("", month), "Пости цього місяця без дати")}
+                {backlogPanel(MONTH_BACKLOG, `Без дати · ${monthLabel(month).toLowerCase()}`, monthBacklog,
+                    () => onCreate("", month), "Публікації цього місяця без дати. Перетягни сюди")}
                 {backlogPanel(GENERAL_BACKLOG, "Загальний беклог", generalBacklog,
-                    () => onCreate("", ""), "Ідеї без місяця")}
+                    () => onCreate("", ""), "Ідеї без місяця. Перетягни сюди")}
+                <div className="text-[11px] text-neutral-500 px-1 space-y-1">
+                    <p>Колір картки — статус публікації, смужка зліва — виробництво:</p>
+                    <p className="flex flex-wrap gap-x-3 gap-y-1">
+                        {PROD_STATUSES.map((s) => (
+                            <span key={s.key} className={`border-l-4 ${s.bar} pl-1`}>{s.label}</span>
+                        ))}
+                    </p>
+                </div>
             </div>
         </div>
     );
