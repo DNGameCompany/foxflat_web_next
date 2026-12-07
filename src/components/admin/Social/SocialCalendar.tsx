@@ -7,7 +7,6 @@ import {
     PROD_STATUSES,
     PUB_STATUSES,
     Placement,
-    isOpen,
     labelOf,
     monthLabel,
     netShort,
@@ -74,11 +73,12 @@ export default function SocialCalendar({
         }));
     byDate.forEach((list) => list.sort(byCode));
 
-    /** Беклог: відкриті публікації без дати + матеріали без жодної публікації. */
+    /** Беклог: публікації без дати (будь-якого статусу) + матеріали без жодної публікації. */
     const backlogOf = (list: Material[]): Entry[] =>
         list.flatMap((m): Entry[] => {
             if (!m.placements.length) return [{ material: m, placement: null }];
-            return m.placements.filter((p) => !p.date && isOpen(p) && showPlacement(p)).map((p) => ({ material: m, placement: p }));
+            // Усі публікації без дати, будь-якого статусу: інакше опублікована без дати зникла б звідусіль.
+            return m.placements.filter((p) => !p.date && showPlacement(p)).map((p) => ({ material: m, placement: p }));
         }).sort(byCode);
 
     const monthBacklog = backlogOf(materials.filter((m) => m.month === month));
@@ -138,7 +138,9 @@ export default function SocialCalendar({
                     `${labelOf(FORMATS, m.format)} · виробництво: ${prod?.label}`,
                     p ? `${netShort(p.network)}: ${pub?.label}` : "Ще без мережі — додай у формі",
                     others.length ? `Також: ${others.join(", ")}` : "",
-                    "Перетягни, щоб змінити дату",
+                    p && !p.date && (p.status === "published" || p.status === "scheduled")
+                        ? "Без дати — перетягни на день виходу"
+                        : "Перетягни, щоб змінити дату",
                 ].filter(Boolean).join("\n")}
                 className={`w-full text-left rounded-md pl-1.5 pr-1 py-1 text-[11px] leading-tight border-l-4 ${prod?.bar}
                     cursor-grab active:cursor-grabbing hover:ring-1 hover:ring-orange-400 transition
@@ -147,6 +149,9 @@ export default function SocialCalendar({
                 <span className="flex items-center gap-1">
                     {m.code && <span className="font-mono font-semibold shrink-0">{m.code}</span>}
                     <span className="font-mono shrink-0 px-1 rounded bg-black/30">{p ? netShort(p.network) : "—"}</span>
+                    {p && !p.date && (p.status === "published" || p.status === "scheduled") && (
+                        <span className="text-amber-300 shrink-0" aria-label="Немає дати">⚠</span>
+                    )}
                     {others.length > 0 && <span className="ml-auto font-mono opacity-50 shrink-0">+{others.join(" ")}</span>}
                 </span>
                 <span className="block truncate">{m.title || "Без назви"}</span>
