@@ -1,6 +1,7 @@
-// Контент-план соцмереж: колекція Firestore `socialPosts`, один документ — один пост.
+// Контент-план соцмереж. Колекція Firestore `socialMaterials`:
+// один документ — один матеріал (відео, слайди), всередині — публікації по мережах.
 
-export const SOCIAL_COLLECTION = "socialPosts";
+export const SOCIAL_COLLECTION = "socialMaterials";
 
 export const NETWORKS = [
     { key: "instagram", label: "Instagram", short: "IG" },
@@ -10,7 +11,7 @@ export const NETWORKS = [
 ] as const;
 
 export const FORMATS = [
-    { key: "reels", label: "Reels" },
+    { key: "reels", label: "Reels / відео" },
     { key: "carousel", label: "Карусель" },
     { key: "post", label: "Пост" },
     { key: "stories", label: "Сторіз" },
@@ -26,108 +27,175 @@ export const RUBRICS = [
     { key: "holiday", label: "Свято" },
 ] as const;
 
-export const STATUSES = [
-    { key: "idea", label: "Ідея", cls: "bg-neutral-700/60 text-neutral-200" },
-    { key: "in_progress", label: "В роботі", cls: "bg-amber-500/20 text-amber-300" },
-    { key: "ready", label: "Готово", cls: "bg-sky-500/20 text-sky-300" },
-    { key: "scheduled", label: "Заплановано", cls: "bg-violet-500/20 text-violet-300" },
-    { key: "published", label: "Опубліковано", cls: "bg-emerald-500/20 text-emerald-300" },
-    { key: "cancelled", label: "Скасовано", cls: "bg-red-500/15 text-red-300 line-through" },
+/** Статус виробництва матеріалу. */
+export const PROD_STATUSES = [
+    { key: "idea", label: "Ідея", cls: "bg-neutral-700/60 text-neutral-200", bar: "border-l-neutral-400" },
+    { key: "in_progress", label: "В роботі", cls: "bg-amber-500/20 text-amber-300", bar: "border-l-amber-400" },
+    { key: "ready", label: "Готово", cls: "bg-emerald-500/20 text-emerald-300", bar: "border-l-emerald-400" },
+] as const;
+
+/** Статус публікації в конкретній мережі. */
+export const PUB_STATUSES = [
+    { key: "draft", label: "Чернетка", hint: "ще не поставлено в планувальник мережі", cls: "bg-neutral-700/60 text-neutral-200" },
+    { key: "scheduled", label: "Заплановано", hint: "стоїть у планувальнику мережі", cls: "bg-violet-500/20 text-violet-300" },
+    { key: "published", label: "Опубліковано", hint: "вже вийшло", cls: "bg-sky-500/20 text-sky-300" },
+    { key: "cancelled", label: "Скасовано", hint: "не виходить", cls: "bg-red-500/15 text-red-300 line-through" },
 ] as const;
 
 export type NetworkKey = (typeof NETWORKS)[number]["key"];
 export type FormatKey = (typeof FORMATS)[number]["key"];
 export type RubricKey = (typeof RUBRICS)[number]["key"];
-export type StatusKey = (typeof STATUSES)[number]["key"];
+export type ProdStatus = (typeof PROD_STATUSES)[number]["key"];
+export type PubStatus = (typeof PUB_STATUSES)[number]["key"];
 
-export interface SocialPost {
+export interface Placement {
     id: string;
-    /** "YYYY-MM". З датою — похідне від неї; без дати — беклог місяця; "" — загальний беклог. */
-    month: string;
-    /** "YYYY-MM-DD" або "" — пост у беклозі (місяця або загальному). */
+    network: NetworkKey;
+    /** "YYYY-MM-DD" або "" — дата ще не визначена. */
     date: string;
-    /** Короткий код з плану: P1, R4, C2, S03… */
+    status: PubStatus;
+    /** Підпис саме для цієї мережі. */
+    caption: string;
+}
+
+export interface Material {
+    id: string;
+    /** Короткий код: P7, R1, TT05… */
     code: string;
     title: string;
-    networks: NetworkKey[];
     format: FormatKey;
     rubric: RubricKey;
-    status: StatusKey;
+    status: ProdStatus;
+    /** "YYYY-MM" — місяць плану; "" — загальний беклог. */
+    month: string;
     hook: string;
-    caption: string;
     notes: string;
-    /** Шлях до креативу або посилання. */
+    /** Шлях до файлу або посилання. */
     asset: string;
+    placements: Placement[];
     createdAt?: string;
     updatedAt?: string;
 }
 
-export type SocialPostInput = Omit<SocialPost, "id" | "createdAt" | "updatedAt">;
+export type MaterialInput = Omit<Material, "id" | "createdAt" | "updatedAt">;
+
+// ── Нормалізація (форма, імпорт, дані з Firestore) ─────────────────────────
 
 const pick = <T extends string>(value: unknown, allowed: readonly { key: T }[], fallback: T): T =>
     allowed.some((a) => a.key === value) ? (value as T) : fallback;
 
 const str = (v: unknown, max: number) => String(v ?? "").slice(0, max);
 
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
-const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+export const newId = () => Math.random().toString(36).slice(2, 10);
 
-/** Місяць поста: з дати, інакше з поля month ("" — загальний беклог). */
-export const postMonth = (p: { date: string; month: string }) => (p.date ? p.date.slice(0, 7) : p.month || "");
-
-/** Беклог місяця: без дати, але з місяцем. */
-export const isMonthBacklog = (p: { date: string; month: string }, month: string) => !p.date && p.month === month;
-
-/** Загальний беклог: ні дати, ні місяця. */
-export const isGeneralBacklog = (p: { date: string; month: string }) => !p.date && !p.month;
-
-/** Ключ для пошуку дублікатів під час імпорту: місяць + код. */
-export const dedupeKey = (p: { date: string; month: string; code: string }) => `${postMonth(p)}|${p.code}`;
-
-/** Приводить довільний об'єкт (з форми чи JSON-імпорту) до валідного поста. */
-export function normalizePost(raw: Record<string, unknown>): SocialPostInput {
-    const date = DATE_RE.test(String(raw.date ?? "")) ? String(raw.date) : "";
-    const rawMonth = String(raw.month ?? "");
-    const month = date ? date.slice(0, 7) : MONTH_RE.test(rawMonth) ? rawMonth : "";
-
-    const networks = Array.isArray(raw.networks)
-        ? NETWORKS.map((n) => n.key).filter((k) => (raw.networks as unknown[]).includes(k))
-        : [];
-
+export function normalizePlacement(raw: Record<string, unknown>): Placement {
     return {
-        month,
-        date,
-        code: str(raw.code, 20),
-        title: str(raw.title, 200),
-        networks: networks.length ? networks : ["instagram"],
-        format: pick(raw.format, FORMATS, "post"),
-        rubric: pick(raw.rubric, RUBRICS, "tips"),
-        status: pick(raw.status, STATUSES, "idea"),
-        hook: str(raw.hook, 300),
+        id: str(raw.id, 20) || newId(),
+        network: pick(raw.network, NETWORKS, "instagram"),
+        date: DATE_RE.test(String(raw.date ?? "")) ? String(raw.date) : "",
+        status: pick(raw.status, PUB_STATUSES, "draft"),
         caption: str(raw.caption, 2200),
-        notes: str(raw.notes, 3000),
-        asset: str(raw.asset, 500),
     };
 }
 
-export const emptyPost = (date = "", month = ""): SocialPostInput => ({
-    month: date ? date.slice(0, 7) : month,
-    date,
+/** Приводить довільний об'єкт до валідного матеріалу. Одна публікація на мережу. */
+export function normalizeMaterial(raw: Record<string, unknown>): MaterialInput {
+    const seen = new Set<string>();
+    const placements = (Array.isArray(raw.placements) ? raw.placements : [])
+        .filter((p): p is Record<string, unknown> => !!p && typeof p === "object")
+        .map(normalizePlacement)
+        .filter((p) => {
+            if (seen.has(p.network)) return false;
+            seen.add(p.network);
+            return true;
+        });
+
+    let month = MONTH_RE.test(String(raw.month ?? "")) ? String(raw.month) : "";
+    // Без місяця, але з датою публікації — місяць за найранішою датою.
+    if (!month) month = placements.map((p) => p.date).filter(Boolean).sort()[0]?.slice(0, 7) ?? "";
+
+    return {
+        code: str(raw.code, 20),
+        title: str(raw.title, 200),
+        format: pick(raw.format, FORMATS, "post"),
+        rubric: pick(raw.rubric, RUBRICS, "tips"),
+        status: pick(raw.status, PROD_STATUSES, "idea"),
+        month,
+        hook: str(raw.hook, 300),
+        notes: str(raw.notes, 4000),
+        asset: str(raw.asset, 500),
+        placements,
+    };
+}
+
+export const emptyMaterial = (month = ""): MaterialInput => ({
     code: "",
     title: "",
-    networks: ["instagram"],
-    format: "carousel",
+    format: "reels",
     rubric: "tips",
     status: "idea",
+    month,
     hook: "",
-    caption: "",
     notes: "",
     asset: "",
+    placements: [],
 });
+
+export const emptyPlacement = (network: NetworkKey, date = ""): Placement => ({
+    id: newId(),
+    network,
+    date,
+    status: "draft",
+    caption: "",
+});
+
+// ── Запити до даних ────────────────────────────────────────────────────────
+
+/** Публікація «жива»: не скасована й ще не вийшла. */
+export const isOpen = (p: Placement) => p.status === "draft" || p.status === "scheduled";
+
+/** Матеріал стосується місяця: його місяць плану або хоч одна публікація в цьому місяці. */
+export const inMonth = (m: Material, month: string) =>
+    m.month === month || m.placements.some((p) => p.date.startsWith(month));
+
+/** Загальний беклог: без місяця й без жодної дати. */
+export const isGeneralBacklog = (m: Material) => !m.month && !m.placements.some((p) => p.date);
+
+/** Готово, але десь ще не заплановано: немає публікацій або є чернетка. */
+export const isReadyNotScheduled = (m: Material) =>
+    m.status === "ready" && (m.placements.length === 0 || m.placements.some((p) => p.status === "draft"));
+
+/** Дата публікації за ≤ days днів (або вже минула), а матеріал не готовий. */
+export function isAtRisk(m: Material, days = 7) {
+    if (m.status === "ready") return false;
+    const limit = isoPlusDays(days);
+    return m.placements.some((p) => isOpen(p) && !!p.date && p.date <= limit);
+}
+
+export const dedupeKey = (m: { month: string; code: string }) => `${m.month}|${m.code}`;
+
+// ── Підписи й дати ─────────────────────────────────────────────────────────
 
 export const labelOf = <T extends string>(list: readonly { key: T; label: string }[], key: T) =>
     list.find((i) => i.key === key)?.label ?? key;
+
+export const netShort = (k: NetworkKey) => NETWORKS.find((n) => n.key === k)?.short ?? k;
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+export function todayIso() {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function isoPlusDays(days: number) {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
 
 const MONTH_NAMES = [
     "Січень", "Лютий", "Березень", "Квітень", "Травень", "Червень",
@@ -135,6 +203,7 @@ const MONTH_NAMES = [
 ];
 
 export function monthLabel(month: string) {
+    if (!month) return "Без місяця";
     const [y, m] = month.split("-").map(Number);
     return `${MONTH_NAMES[m - 1]} ${y}`;
 }
@@ -142,19 +211,18 @@ export function monthLabel(month: string) {
 export function shiftMonth(month: string, delta: number) {
     const [y, m] = month.split("-").map(Number);
     const d = new Date(Date.UTC(y, m - 1 + delta, 1));
-    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`;
 }
 
 export function currentMonth() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    return todayIso().slice(0, 7);
 }
 
 const WEEKDAYS = ["Нд", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
 
 export function dateLabel(date: string) {
-    if (!date) return "Без дати";
+    if (!date) return "без дати";
     const [y, m, d] = date.split("-").map(Number);
     const wd = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-    return `${wd} ${String(d).padStart(2, "0")}.${String(m).padStart(2, "0")}`;
+    return `${wd} ${pad(d)}.${pad(m)}`;
 }

@@ -42,8 +42,8 @@ service cloud.firestore {
       allow write: if request.auth != null;
     }
 
-    // Контент-план соцмереж: лише адмінка.
-    match /socialPosts/{postId} {
+    // Контент-план соцмереж (матеріали з публікаціями по мережах): лише адмінка.
+    match /socialMaterials/{materialId} {
       allow read, write: if request.auth != null;
     }
 

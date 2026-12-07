@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { SocialPostInput, normalizePost } from "./socialTypes";
+import { MaterialInput, normalizeMaterial } from "./socialTypes";
 
 interface Props {
     onClose: () => void;
-    onImport: (items: SocialPostInput[]) => Promise<{ added: number; skipped: number }>;
+    onImport: (items: MaterialInput[]) => Promise<{ added: number; skipped: number }>;
 }
 
 export default function SocialImport({ onClose, onImport }: Props) {
@@ -27,15 +27,15 @@ export default function SocialImport({ onClose, onImport }: Props) {
 
         const items = parsed
             .filter((r) => r && typeof r === "object")
-            .map((r) => normalizePost(r as Record<string, unknown>));
+            .map((r) => normalizeMaterial(r as Record<string, unknown>));
         const invalid = parsed.length - items.length;
-        if (!items.length) { setError("У масиві немає жодного поста"); return; }
+        if (!items.length) { setError("У масиві немає жодного матеріалу"); return; }
 
         setBusy(true);
         try {
             const { added, skipped } = await onImport(items);
             setResult(`Додано: ${added}. Пропущено як дублікати (той самий місяць і код): ${skipped}.` +
-                (invalid ? ` Не схожі на пост: ${invalid}.` : ""));
+                (invalid ? ` Не схожі на матеріал: ${invalid}.` : ""));
             setText("");
         } catch (e) {
             setError(e instanceof Error ? e.message : String(e));
@@ -49,13 +49,15 @@ export default function SocialImport({ onClose, onImport }: Props) {
             <div onClick={(e) => e.stopPropagation()}
                  className="w-full max-w-2xl bg-neutral-900 border border-orange-500/30 rounded-xl p-5 space-y-4">
                 <div className="flex items-center justify-between">
-                    <h4 className="text-xl font-bold text-orange-400">Імпорт постів</h4>
+                    <h4 className="text-xl font-bold text-orange-400">Імпорт матеріалів</h4>
                     <button onClick={onClose} className="text-neutral-400 hover:text-white text-2xl leading-none" aria-label="Закрити">×</button>
                 </div>
                 <p className="text-sm text-neutral-400">
-                    Масив об&apos;єктів з полями <code>date</code>, <code>month</code> (без дати — беклог місяця, без обох — загальний беклог), <code>code</code>, <code>title</code>,{" "}
-                    <code>networks</code>, <code>format</code>, <code>rubric</code>, <code>status</code>, <code>hook</code>,{" "}
-                    <code>caption</code>, <code>notes</code>, <code>asset</code>. Формат той самий, що в «Експорт місяця».
+                    Масив матеріалів: <code>code</code>, <code>title</code>, <code>format</code>, <code>rubric</code>,{" "}
+                    <code>status</code> (idea / in_progress / ready), <code>month</code>, <code>hook</code>, <code>notes</code>,{" "}
+                    <code>asset</code> і <code>placements</code>: [{"{"} <code>network</code>, <code>date</code>,{" "}
+                    <code>status</code> (draft / scheduled / published / cancelled), <code>caption</code> {"}"}].
+                    Формат той самий, що в «Експорт місяця».
                 </p>
                 <input type="file" accept="application/json,.json" onChange={(e) => loadFile(e.target.files?.[0])}
                        className="text-sm text-neutral-300 file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-neutral-800 file:text-white" />
