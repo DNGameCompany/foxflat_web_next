@@ -219,18 +219,53 @@ export default function SocialTab() {
         if (m && m.month !== toMonth) write(m.id, { month: toMonth });
     };
 
-    const importMaterials = async (items: MaterialInput[]) => {
-        const existing = new Set(materials.filter((m) => m.code).map(dedupeKey));
-        const fresh = items.filter((i) => !i.code || !existing.has(dedupeKey(i)));
+    /** Наявний матеріал для імпортованого: той самий код і той самий місяць (за полем або датою публікації). */
+    const findExisting = (i: MaterialInput) =>
+        i.code
+            ? materials.find((m) => m.code === i.code &&
+                (i.month ? inMonth(m, i.month) : dedupeKey(m) === dedupeKey(i)))
+            : undefined;
+
+    /** Злиття при імпорті: тексти й дати з файлу (порожні не затирають); статуси, формат і рубрика лишаються наявні. */
+    const mergeMaterial = (m: Material, i: MaterialInput): Partial<MaterialInput> => {
+        const placements = m.placements.map((p) => {
+            const inc = i.placements.find((x) => x.network === p.network);
+            return inc ? { ...p, date: inc.date || p.date, caption: inc.caption || p.caption } : p;
+        });
+        i.placements.filter((x) => !m.placements.some((p) => p.network === x.network)).forEach((x) => placements.push(x));
+        return {
+            code: i.code,
+            title: i.title || m.title,
+            month: i.month || m.month,
+            hook: i.hook || m.hook,
+            notes: i.notes || m.notes,
+            asset: i.asset || m.asset,
+            placements,
+        };
+    };
+
+    const importMaterials = async (items: MaterialInput[], update: boolean) => {
         const now = new Date().toISOString();
-        for (let i = 0; i < fresh.length; i += 400) {
+        const ops: ((b: ReturnType<typeof writeBatch>) => void)[] = [];
+        let added = 0, updated = 0, skipped = 0;
+        items.forEach((i) => {
+            const m = findExisting(i);
+            if (!m) {
+                added++;
+                ops.push((b) => b.set(doc(collection(db, SOCIAL_COLLECTION)), { ...i, createdAt: now, updatedAt: now }));
+            } else if (update) {
+                updated++;
+                ops.push((b) => b.update(doc(db, SOCIAL_COLLECTION, m.id), { ...mergeMaterial(m, i), updatedAt: now }));
+            } else {
+                skipped++;
+            }
+        });
+        for (let k = 0; k < ops.length; k += 400) {
             const batch = writeBatch(db);
-            fresh.slice(i, i + 400).forEach((m) => {
-                batch.set(doc(collection(db, SOCIAL_COLLECTION)), { ...m, createdAt: now, updatedAt: now });
-            });
+            ops.slice(k, k + 400).forEach((op) => op(batch));
             await batch.commit();
         }
-        return { added: fresh.length, skipped: items.length - fresh.length };
+        return { added, updated, skipped };
     };
 
     const exportMonth = () => {
