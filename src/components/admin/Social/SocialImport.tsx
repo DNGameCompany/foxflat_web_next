@@ -5,7 +5,7 @@ import { MaterialInput, normalizeMaterial } from "./socialTypes";
 
 interface Props {
     onClose: () => void;
-    onImport: (items: MaterialInput[]) => Promise<{ added: number; skipped: number }>;
+    onImport: (items: MaterialInput[], update: boolean) => Promise<{ added: number; updated: number; skipped: number }>;
 }
 
 export default function SocialImport({ onClose, onImport }: Props) {
@@ -13,6 +13,7 @@ export default function SocialImport({ onClose, onImport }: Props) {
     const [result, setResult] = useState("");
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
+    const [update, setUpdate] = useState(true);
 
     const loadFile = async (file: File | undefined) => {
         if (file) setText(await file.text());
@@ -33,8 +34,8 @@ export default function SocialImport({ onClose, onImport }: Props) {
 
         setBusy(true);
         try {
-            const { added, skipped } = await onImport(items);
-            setResult(`Додано: ${added}. Пропущено як дублікати (той самий місяць і код): ${skipped}.` +
+            const { added, updated, skipped } = await onImport(items, update);
+            setResult(`Додано: ${added}. Оновлено: ${updated}. Пропущено (вже є, оновлення вимкнено): ${skipped}.` +
                 (invalid ? ` Не схожі на матеріал: ${invalid}.` : ""));
             setText("");
         } catch (e) {
@@ -63,6 +64,16 @@ export default function SocialImport({ onClose, onImport }: Props) {
                        className="text-sm text-neutral-300 file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-neutral-800 file:text-white" />
                 <textarea value={text} onChange={(e) => setText(e.target.value)} rows={12} placeholder="[ { ... } ]"
                           className="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-orange-500" />
+                <label className="flex items-start gap-2 text-sm text-neutral-300 cursor-pointer">
+                    <input type="checkbox" checked={update} onChange={(e) => setUpdate(e.target.checked)} className="mt-1 accent-orange-500" />
+                    <span>
+                        Оновлювати наявні матеріали з тим самим кодом у цьому місяці.
+                        <span className="block text-xs text-neutral-500">
+                            Тексти й дати беруться з файлу, порожні поля не затирають наявні. Статуси, формат і рубрика
+                            лишаються твої. Мережі, яких немає у файлі, не видаляються.
+                        </span>
+                    </span>
+                </label>
                 {error && <p className="text-red-400 text-sm">{error}</p>}
                 {result && <p className="text-emerald-400 text-sm">{result}</p>}
                 <div className="flex justify-end gap-2">
