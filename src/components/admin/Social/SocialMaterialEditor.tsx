@@ -11,6 +11,8 @@ import {
     Placement,
     RUBRICS,
     emptyPlacement,
+    isUrl,
+    mediaUrl,
 } from "./socialTypes";
 
 interface Props {
@@ -126,8 +128,14 @@ export default function SocialMaterialEditor({ initial, isNew, onClose, onSave, 
                 </div>
 
                 <div>
-                    <label className={labelCls}>Файл (шлях або посилання)</label>
-                    <input value={form.asset} onChange={(e) => set("asset", e.target.value)} placeholder="ig-start/png/p7/p7.mp4" className={inputCls} />
+                    <label className={labelCls}>Файли матеріалу (посилання на папку або шлях)</label>
+                    <div className="flex gap-2">
+                        <input value={form.asset} onChange={(e) => set("asset", e.target.value)} placeholder="https://drive.google.com/drive/folders/…" className={inputCls} />
+                        {isUrl(form.asset) && (
+                            <a href={form.asset.trim()} target="_blank" rel="noopener noreferrer"
+                               className="shrink-0 px-3 py-2 rounded-lg bg-orange-500/15 text-orange-200 hover:bg-orange-500/25 text-sm">Відкрити ↗</a>
+                        )}
+                    </div>
                 </div>
 
                 {/* ── Публікації ── */}
@@ -178,6 +186,15 @@ export default function SocialMaterialEditor({ initial, isNew, onClose, onSave, 
                                 </button>
                                 <button type="button" onClick={() => { if (confirm("Прибрати цю мережу з матеріалу?")) removePlacement(p.id); }}
                                         className="px-2 py-2 rounded-lg text-red-400 hover:bg-red-500/15 text-xs" title="Прибрати мережу">✕</button>
+                            </div>
+                            <div className="flex gap-2">
+                                <input value={p.media} onChange={(e) => setPlacement(p.id, { media: e.target.value })}
+                                       placeholder="Посилання на файли для цієї мережі" aria-label="Файли для мережі"
+                                       className={`${inputCls} text-sm`} />
+                                {mediaUrl(form, p) && (
+                                    <a href={mediaUrl(form, p)} target="_blank" rel="noopener noreferrer"
+                                       className="shrink-0 px-3 py-2 rounded-lg bg-orange-500/15 text-orange-200 hover:bg-orange-500/25 text-sm">Відкрити ↗</a>
+                                )}
                             </div>
                             {openCaption === p.id && (
                                 <textarea value={p.caption} onChange={(e) => setPlacement(p.id, { caption: e.target.value })}

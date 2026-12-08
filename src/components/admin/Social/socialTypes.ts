@@ -56,6 +56,8 @@ export interface Placement {
     status: PubStatus;
     /** Підпис саме для цієї мережі. */
     caption: string;
+    /** Посилання на готові файли саме для цієї мережі (папка на Google Drive). */
+    media: string;
 }
 
 export interface Material {
@@ -98,6 +100,7 @@ export function normalizePlacement(raw: Record<string, unknown>): Placement {
         date: DATE_RE.test(String(raw.date ?? "")) ? String(raw.date) : "",
         status: pick(raw.status, PUB_STATUSES, "draft"),
         caption: str(raw.caption, 2200),
+        media: str(raw.media, 500),
     };
 }
 
@@ -150,7 +153,15 @@ export const emptyPlacement = (network: NetworkKey, date = ""): Placement => ({
     date,
     status: "draft",
     caption: "",
+    media: "",
 });
+
+/** Чи рядок — посилання, яке можна відкрити. */
+export const isUrl = (s: string) => /^https?:\/\//i.test(s.trim());
+
+/** Посилання на файли публікації: своє, інакше — посилання матеріалу. */
+export const mediaUrl = (m: Pick<Material, "asset">, p?: Pick<Placement, "media">) =>
+    p && isUrl(p.media) ? p.media.trim() : isUrl(m.asset) ? m.asset.trim() : "";
 
 // ── Запити до даних ────────────────────────────────────────────────────────
 

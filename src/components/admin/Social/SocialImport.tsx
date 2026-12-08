@@ -57,7 +57,7 @@ export default function SocialImport({ onClose, onImport }: Props) {
                     Масив матеріалів: <code>code</code>, <code>title</code>, <code>format</code>, <code>rubric</code>,{" "}
                     <code>status</code> (idea / in_progress / ready), <code>month</code>, <code>hook</code>, <code>notes</code>,{" "}
                     <code>asset</code> і <code>placements</code>: [{"{"} <code>network</code>, <code>date</code>,{" "}
-                    <code>status</code> (draft / scheduled / published / cancelled), <code>caption</code> {"}"}].
+                    <code>status</code> (draft / scheduled / published / cancelled), <code>caption</code>, <code>media</code> — посилання на файли для мережі {"}"}].
                     Формат той самий, що в «Експорт місяця».
                 </p>
                 <input type="file" accept="application/json,.json" onChange={(e) => loadFile(e.target.files?.[0])}
