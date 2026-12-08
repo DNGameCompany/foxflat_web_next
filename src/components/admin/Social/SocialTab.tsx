@@ -34,6 +34,7 @@ import {
     isGeneralBacklog,
     isReadyNotScheduled,
     labelOf,
+    mediaUrl,
     monthLabel,
     netShort,
     normalizeMaterial,
@@ -230,7 +231,7 @@ export default function SocialTab() {
     const mergeMaterial = (m: Material, i: MaterialInput): Partial<MaterialInput> => {
         const placements = m.placements.map((p) => {
             const inc = i.placements.find((x) => x.network === p.network);
-            return inc ? { ...p, date: inc.date || p.date, caption: inc.caption || p.caption } : p;
+            return inc ? { ...p, date: inc.date || p.date, caption: inc.caption || p.caption, media: inc.media || p.media } : p;
         });
         i.placements.filter((x) => !m.placements.some((p) => p.network === x.network)).forEach((x) => placements.push(x));
         return {
@@ -317,6 +318,10 @@ export default function SocialTab() {
                         <option key={s.key} value={s.key} className="bg-neutral-900 text-white no-underline">{s.label}</option>
                     ))}
                 </select>
+                {mediaUrl(m, p) && (
+                    <a href={mediaUrl(m, p)} target="_blank" rel="noopener noreferrer" title="Відкрити файли для цієї мережі"
+                       className="px-1.5 rounded text-orange-300 hover:bg-orange-500/20">↗</a>
+                )}
             </span>
         );
     };
