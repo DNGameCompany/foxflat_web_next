@@ -1,7 +1,13 @@
 export const GA_ID = "G-Q0P6Y748W1"
 
 /** Додаткові параметри події. Щоб побачити їх у звітах GA4, параметр треба зареєструвати як спеціальний параметр (рівень «Подія»). */
-export type EventParams = Record<string, string | number | undefined>
+export type EventParams = Record<string, string | number | undefined> & {
+    // GA4 трактує ці параметри як джерело трафіку й перезаписує ними атрибуцію сесії.
+    // Для «звідки клік» у межах сторінки використовуй ui_source / placement.
+    source?: never
+    medium?: never
+    campaign?: never
+}
 
 // Відправка подій у GA4
 export const event = ({
