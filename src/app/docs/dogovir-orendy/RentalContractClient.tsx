@@ -490,7 +490,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                         </Link>
                     </nav>
                     <a href="https://t.me/FoxFlat_bot?start=website_contract" target="_blank" rel="noopener noreferrer"
-                       onClick={() => gTag.event({ action: "click_telegram_bot", category: "contract_page", label: "website_contract_banner" })}
+                       data-ga-placement="contract_banner"
                        className={buttonClass("primary", "md", "self-stretch md:self-center mt-2 px-6")}>
                         Знайти квартиру через @FoxFlat_bot
                     </a>

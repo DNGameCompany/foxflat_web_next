@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import Script from "next/script";
 import { Roboto } from 'next/font/google';
 import MobileTabBar from '@/src/components/MobileTabBar';
+import BotClickTracker from '@/src/components/BotClickTracker';
 
 const roboto = Roboto({
     weight: ['400', '500', '700'],
@@ -29,9 +30,9 @@ export default function RootLayout({
                 <>
                     <Script
                         src="https://www.googletagmanager.com/gtag/js?id=G-Q0P6Y748W1"
-                        strategy="lazyOnload"
+                        strategy="afterInteractive"
                     />
-                    <Script id="ga-script" strategy="lazyOnload">
+                    <Script id="ga-script" strategy="afterInteractive">
                         {`
                         window.dataLayer = window.dataLayer || [];
                         function gtag(){dataLayer.push(arguments);}
@@ -45,6 +46,7 @@ export default function RootLayout({
             )}
             {children}
             <MobileTabBar />
+            <BotClickTracker />
         </body>
         </html>
     )

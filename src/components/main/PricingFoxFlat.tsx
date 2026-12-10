@@ -60,6 +60,7 @@ export default function PricingFoxFlat() {
                     </ul>
                     <a
                         href="https://t.me/FoxFlat_bot?start=website"
+                        data-ga-placement="pricing_free"
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => track("tier-free", "Безкоштовно")}
@@ -113,6 +114,7 @@ export default function PricingFoxFlat() {
                     </ul>
                     <a
                         href="https://t.me/FoxFlat_bot?start=website_premium"
+                        data-ga-placement="pricing_premium"
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => track(p.action, p.gaLabel)}

@@ -195,6 +195,7 @@ export default function HowItWorksFoxFlat() {
             <div className="flex flex-wrap gap-5 items-center">
                 <a
                     href="https://t.me/FoxFlat_bot?start=website"
+                    data-ga-placement="home_steps"
                     target="_blank"
                     rel="noopener noreferrer"
                     className={buttonClass('primary', 'md', 'w-full sm:w-auto')}

@@ -193,7 +193,7 @@ export function AfterDownloadModal({
                     text="Бот надсилає нові оголошення в Telegram."
                     action={
                         <a href="https://t.me/FoxFlat_bot?start=website_contract" target="_blank" rel="noopener noreferrer" className={rowBtn(false)}
-                           onClick={() => gTag.event({ action: "click_telegram_bot", category: "contract_page", label: "after_download_modal", params: { format } })}>
+                           data-ga-placement="contract_after_download">
                             Запустити
                         </a>
                     }

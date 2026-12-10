@@ -345,7 +345,7 @@ export default function ChecklistClient() {
                             FoxFlat моніторить сайти оголошень кожні 15 хвилин і надсилає нові оголошення напряму в Telegram.
                         </p>
                         <a href="https://t.me/FoxFlat_bot?start=checklist" target="_blank" rel="noopener noreferrer"
-                           onClick={() => gTag.event({ action: "click_telegram_bot", category: "checklist_page", label: "checklist_cta" })}
+                           data-ga-placement="checklist_cta"
                            className={buttonClass("primary", "md", "self-stretch md:self-start h-[46px]")}>
                             Відкрити FoxFlat
                         </a>
