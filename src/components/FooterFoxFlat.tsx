@@ -2,10 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { event } from "@/lib/gtag";
 import { buttonClass } from "@/src/components/ui/Button";
 import { CITIES } from "@/src/components/main/cities";
 import { BUILDER_PATH } from "@/src/components/ContractBuilderLink";
+import { SOCIAL_LINKS } from "@/src/lib/social";
 
 
 const TOOLS = [
@@ -53,6 +55,44 @@ function Chevron() {
     );
 }
 
+const SOCIAL_ICONS: Record<(typeof SOCIAL_LINKS)[number]["network"], ReactNode> = {
+    instagram: (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="5" />
+            <circle cx="12" cy="12" r="4" />
+            <circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" />
+        </svg>
+    ),
+    tiktok: (
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M16.6 2h-3.3v13.4a2.9 2.9 0 1 1-2.9-2.9c.3 0 .6 0 .9.1V9.2a6.2 6.2 0 1 0 5.3 6.2V8.6a7.6 7.6 0 0 0 4.4 1.4V6.7a4.4 4.4 0 0 1-4.4-4.4z" />
+        </svg>
+    ),
+};
+
+/** Іконки соцмереж; клік — подія social_click з мережею і місцем. */
+function Socials({ placement }: { placement: string }) {
+    return (
+        <ul aria-label="FoxFlat у соцмережах" className="m-0 p-0 list-none flex gap-2.5">
+            {SOCIAL_LINKS.map((s) => (
+                <li key={s.network}>
+                    <a
+                        href={s.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`FoxFlat в ${s.label}`}
+                        title={s.label}
+                        onClick={() => event({ action: "social_click", category: "engagement", label: s.network, params: { network: s.network, placement } })}
+                        className="w-11 h-11 rounded-full bg-footer-chip text-white hover:bg-accent hover:text-ink flex items-center justify-center transition-colors"
+                    >
+                        {SOCIAL_ICONS[s.network]}
+                    </a>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 function Brand({ size }: { size: "sm" | "lg" }) {
     const lg = size === "lg";
     return (
@@ -97,6 +137,7 @@ export default function FooterFoxFlat() {
                                 Напиши в підтримку
                             </a>
                         </p>
+                        <Socials placement="footer" />
                     </div>
 
                     <nav aria-label="Оренда по містах" className="flex flex-col gap-3">
@@ -142,6 +183,7 @@ export default function FooterFoxFlat() {
                 <div className="flex flex-col gap-2.5">
                     <Brand size="sm" />
                     <p className="text-sm leading-normal text-footer-text">{DESCRIPTION}</p>
+                    <Socials placement="footer_mobile" />
                 </div>
 
                 <div className="bg-footer-panel rounded-[18px] overflow-hidden">

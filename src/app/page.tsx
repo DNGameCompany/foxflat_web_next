@@ -1,5 +1,6 @@
 import ClientHome from './ClientHome';
 import FooterFoxFlat from '@/src/components/FooterFoxFlat';
+import { ORGANIZATION_SAME_AS } from '@/src/lib/social';
 import { faqs } from '@/src/components/main/faqData';
 import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -184,7 +185,7 @@ export default async function HomePage() {
                                     url: 'https://t.me/FoxFlatSupport',
                                     availableLanguage: 'Ukrainian',
                                 },
-                                sameAs: ['https://t.me/FoxFlat_bot'],
+                                sameAs: ORGANIZATION_SAME_AS,
                             },
                             // FAQPage schema — береться з того ж файлу, що й видимий FAQ
                             {
