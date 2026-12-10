@@ -64,6 +64,10 @@ export const isSection = (id: string): id is Section => id in SECTION_KEYS;
  *  builder_download_click   натиснули «Завантажити»                format, step_number, filled_fields, filled_steps
  *  builder_download_success / builder_download_error  те саме
  *  builder_clear            «Очистити»                             step_number, filled_fields
+ *  builder_prefill_applied  форма заповнена сумами з калькулятора  placement, filled_fields, filled_steps
+ *  builder_entry_click      клік у конструктор з іншої сторінки    placement (header, header_menu, footer, footer_mobile,
+ *                           (src/components/ContractBuilderLink)    home_tools, calc_card, checklist_card, article_card,
+ *                                                                  contract_wait_modal)
  */
 export function track(action: string, label: string, params: Record<string, string | number> = {}) {
     gTag.event({ action, category: GA_CATEGORY, label, params });

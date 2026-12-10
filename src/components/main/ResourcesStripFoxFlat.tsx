@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import ContractBuilderLink, { BUILDER_PATH } from '@/src/components/ContractBuilderLink';
 
 interface ResourceItem {
     title: string;
@@ -47,7 +48,39 @@ const resources: ResourceItem[] = [
             </span>
         ),
     },
+    {
+        title: 'Конструктор договору',
+        description: 'Заповніть договір оренди онлайн і завантажте готовий PDF або Word',
+        href: BUILDER_PATH,
+        cta: 'Заповнити онлайн',
+        icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 17l1-3 5-5 2 2-5 5z',
+        mobileIcon: (
+            <span className="w-[34px] h-[34px] rounded-[9px] bg-peach-tint flex items-center justify-center">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B8461C" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20l1.5-4.5L16 5l3 3L8.5 18.5z" /></svg>
+            </span>
+        ),
+    },
 ];
+
+const itemClass = `group flex gap-3 items-center px-3.5 py-3 min-h-14 no-underline text-ink hover:text-ink
+                   md:h-full md:flex-col md:items-start md:gap-2.5 md:p-6 md:bg-surface md:border md:border-line md:rounded-card md:hover:shadow-card md:transition-shadow`;
+
+function ItemBody({ item }: { item: ResourceItem }) {
+    return (
+        <>
+            <span aria-hidden="true" className="shrink-0 md:hidden">{item.mobileIcon}</span>
+            <span aria-hidden="true" className="hidden md:flex w-12 h-12 rounded-btn-lg bg-peach-tint items-center justify-center">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B8461C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={item.icon} /></svg>
+            </span>
+            <span className="flex-1 flex flex-col md:gap-2.5">
+                <h3 className="m-0 text-base md:text-[19px] font-bold">{item.title}</h3>
+                <span className="text-[13px] text-subtle md:text-base md:leading-[1.55] md:text-muted">{item.description}</span>
+            </span>
+            <span className="hidden md:block mt-1 text-base font-bold text-accent-text-2 group-hover:underline">{item.cta} →</span>
+            <span aria-hidden="true" className="md:hidden text-subtle text-xl">›</span>
+        </>
+    );
+}
 
 export default function ResourcesStripFoxFlat() {
     return (
@@ -61,22 +94,15 @@ export default function ResourcesStripFoxFlat() {
             <ul className="bg-surface rounded-2xl overflow-hidden md:bg-transparent md:rounded-none md:overflow-visible md:grid md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] md:gap-4">
                 {resources.map((item) => (
                     <li key={item.href} className="border-t border-[#EEEEF2] first:border-t-0 md:border-0">
-                        <Link
-                            href={item.href}
-                            className="group flex gap-3 items-center px-3.5 py-3 min-h-14 no-underline text-ink hover:text-ink
-                                       md:h-full md:flex-col md:items-start md:gap-2.5 md:p-6 md:bg-surface md:border md:border-line md:rounded-card md:hover:shadow-card md:transition-shadow"
-                        >
-                            <span aria-hidden="true" className="shrink-0 md:hidden">{item.mobileIcon}</span>
-                            <span aria-hidden="true" className="hidden md:flex w-12 h-12 rounded-btn-lg bg-peach-tint items-center justify-center">
-                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B8461C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={item.icon} /></svg>
-                            </span>
-                            <span className="flex-1 flex flex-col md:gap-2.5">
-                                <h3 className="m-0 text-base md:text-[19px] font-bold">{item.title}</h3>
-                                <span className="text-[13px] text-subtle md:text-base md:leading-[1.55] md:text-muted">{item.description}</span>
-                            </span>
-                            <span className="hidden md:block mt-1 text-base font-bold text-accent-text-2 group-hover:underline">{item.cta} →</span>
-                            <span aria-hidden="true" className="md:hidden text-subtle text-xl">›</span>
-                        </Link>
+                        {item.href === BUILDER_PATH ? (
+                            <ContractBuilderLink placement="home_tools" className={itemClass}>
+                                <ItemBody item={item} />
+                            </ContractBuilderLink>
+                        ) : (
+                            <Link href={item.href} className={itemClass}>
+                                <ItemBody item={item} />
+                            </Link>
+                        )}
                     </li>
                 ))}
             </ul>

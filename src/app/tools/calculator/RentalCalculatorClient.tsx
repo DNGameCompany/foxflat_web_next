@@ -11,7 +11,7 @@ import {
     type CalcField,
 } from "./calcData";
 import { generatePdfReport } from "./pdfReport";
-import { AdSlot, BotSearchCard, BudgetCheck, MonthlyChart } from "./CalcExtras";
+import { AdSlot, BotSearchCard, BudgetCheck, ContractBuilderCard, MonthlyChart } from "./CalcExtras";
 
 const CATEGORY_LABEL = { tips: "Поради", news: "Новини", guide: "Гайд" } as const;
 
@@ -511,6 +511,7 @@ export default function RentalCalculatorClient({ initialPosts }: { initialPosts:
                     <div className="order-4 lg:order-none lg:col-start-2 lg:row-start-2 lg:self-start flex flex-col gap-5">
                         <BudgetCheck avgMonthly={avgMonthly} />
                         <BotSearchCard rent={values.rent} />
+                        <ContractBuilderCard rent={values.rent} deposit={deposit} />
                         <AdSlot />
                     </div>
                 </div>

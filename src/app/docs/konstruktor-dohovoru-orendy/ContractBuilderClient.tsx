@@ -10,6 +10,7 @@ import {
 } from "@/src/lib/contract/data";
 import { addMonthsMinusDay, formatDate, parseAmount, uahInWords } from "@/src/lib/contract/format";
 import { downloadContract, type ContractFormat } from "@/src/lib/contract/download";
+import { PREFILL_KEY, type BuilderPrefill } from "@/src/components/ContractBuilderLink";
 import BuilderPreview from "./BuilderPreview";
 import { fillStats, filledInSection, isSection, track } from "./builderAnalytics";
 import { CellInput, Chips, Field, Group, Row } from "./BuilderFields";
@@ -55,6 +56,17 @@ function loadDraft(): ContractData | null {
     }
 }
 
+function takePrefill(): BuilderPrefill | null {
+    try {
+        const p = JSON.parse(sessionStorage.getItem(PREFILL_KEY) ?? "null") as BuilderPrefill | null;
+        if (!p || typeof p.from !== "string") return null;
+        const ok = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n > 0 && n < 1e9;
+        return { from: p.from, rent: ok(p.rent) ? p.rent : undefined, deposit: ok(p.deposit) ? p.deposit : undefined };
+    } catch {
+        return null;
+    }
+}
+
 const isEmpty = (d: ContractData) => JSON.stringify(d) === JSON.stringify(emptyContract());
 
 /* ───────────── підказки валідації (не блокують) ───────────── */
@@ -79,6 +91,7 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
     const [error, setError] = useState<string | null>(null);
     const [downloaded, setDownloaded] = useState(false);
     const [restored, setRestored] = useState(false);
+    const [prefilledFrom, setPrefilledFrom] = useState<string | null>(null);
     const previewRef = useRef<HTMLDivElement>(null);
     const mobilePreviewRef = useRef<HTMLDivElement>(null);
     const formTopRef = useRef<HTMLDivElement>(null);
@@ -94,7 +107,19 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
             setRestored(true);
             startedRef.current = true; // продовження чернетки — не новий старт
             track("builder_draft_restored", "restored", fillStats(d));
+        } else {
+            // суми з калькулятора — лише в порожню форму, чернетку не перезаписуємо
+            const p = takePrefill();
+            if (p) {
+                const next = emptyContract();
+                if (p.rent) next.rent.amount = String(p.rent);
+                if (p.deposit) next.deposit.amount = String(p.deposit);
+                setData(next);
+                setPrefilledFrom(p.from);
+                track("builder_prefill_applied", p.from, { placement: p.from, ...fillStats(next) });
+            }
         }
+        try { sessionStorage.removeItem(PREFILL_KEY); } catch { /* ignore */ }
         setLoaded(true);
     }, []);
 
@@ -163,6 +188,7 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
         if (!window.confirm("Очистити всі поля? Чернетку буде видалено з цього браузера.")) return;
         setData(emptyContract());
         setRestored(false);
+        setPrefilledFrom(null);
         setDownloaded(false);
         try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
         track("builder_clear", STEPS[step].id, { step_number: step + 1, ...fillStats(data) });
@@ -216,6 +242,12 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
                     {/* ── Форма ── */}
                     <section ref={formTopRef} aria-label="Заповнення договору" className="scroll-mt-4 bg-surface border border-line rounded-[22px] md:rounded-card shadow-card p-4 md:p-7 flex flex-col gap-6 min-w-0">
                         <Stepper step={step} onPick={(i) => goTo(i, "stepper")} />
+
+                        {prefilledFrom && step === 0 && (
+                            <p className="m-0 text-sm text-muted bg-page rounded-[14px] px-4 py-3">
+                                Суму оренди й застави ми перенесли з калькулятора — їх видно на кроці «Строк і оплата».
+                            </p>
+                        )}
 
                         {restored && step === 0 && (
                             <p className="m-0 text-sm text-muted bg-page rounded-[14px] px-4 py-3">

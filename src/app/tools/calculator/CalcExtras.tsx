@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import ContractBuilderLink from "@/src/components/ContractBuilderLink";
 import * as gTag from "@/lib/gtag";
 import { buttonClass } from "@/src/components/ui/Button";
 import { fmt } from "./calcData";
@@ -144,6 +145,27 @@ export function BotSearchCard({ rent }: { rent: number }) {
             >
                 Запустити @FoxFlat_bot
             </a>
+        </section>
+    );
+}
+
+/* ───────────── Конструктор договору ───────────── */
+
+/** Наступний крок після розрахунку: договір із уже вписаними сумами оренди й застави. */
+export function ContractBuilderCard({ rent, deposit }: { rent: number; deposit: number }) {
+    return (
+        <section className="bg-surface border border-line rounded-[18px] md:rounded-card p-4 md:p-6 flex flex-col gap-3">
+            <h2 className="m-0 text-base md:text-lg font-bold">Порахували? Оформіть договір</h2>
+            <p className="m-0 text-[15px] leading-[1.55] text-muted">
+                Заповніть договір оренди онлайн — суму {fmt(rent)} грн{deposit > 0 ? ` і заставу ${fmt(deposit)} грн` : ""} ми підставимо самі. Готовий PDF або Word за кілька хвилин.
+            </p>
+            <ContractBuilderLink
+                placement="calc_card"
+                prefill={{ rent: Math.round(rent), deposit: Math.round(deposit) }}
+                className={buttonClass("secondary", "md", "w-full h-12 text-[15px]")}
+            >
+                Заповнити договір онлайн
+            </ContractBuilderLink>
         </section>
     );
 }
