@@ -13,11 +13,15 @@ export function generateReviewsSchema(reviews: Review[]) {
         description:
             'Telegram-бот FoxFlat для моніторингу нових оголошень про оренду квартир.',
         brand: 'FoxFlat',
-        aggregateRating: {
-            '@type': 'AggregateRating',
-            ratingValue: avgRating,
-            reviewCount: reviews.length,
-        },
+        ...(reviews.length > 0 ? {
+            aggregateRating: {
+                '@type': 'AggregateRating',
+                ratingValue: avgRating,
+                reviewCount: reviews.length,
+                bestRating: '5',
+                worstRating: '1',
+            },
+        } : {}),
         review: reviews.map((r) => ({
             '@type': 'Review',
             author: r.name,
@@ -26,6 +30,7 @@ export function generateReviewsSchema(reviews: Review[]) {
                 '@type': 'Rating',
                 ratingValue: r.rating,
                 bestRating: '5',
+                worstRating: '1',
             },
             datePublished: r.date ?? undefined,
         })),

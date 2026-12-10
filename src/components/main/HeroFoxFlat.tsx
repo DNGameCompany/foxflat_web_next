@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { event } from "@/lib/gtag";
 import { buttonClass } from "@/src/components/ui/Button";
 import HeroScene from "./hero/HeroScene";
 import HeroPhoneMini from "./hero/HeroPhoneMini";
@@ -14,10 +13,6 @@ import StatsCounterFoxFlat from "./StatsCounterFoxFlat";
  * Текст (H1, H2, абзац) у DOM один раз — для SEO.
  */
 export default function HeroFoxFlat() {
-    const handleBotClick = () => {
-        event({ action: "telegram_bot_click", category: "engagement", label: "Hero section bot link" });
-    };
-
     return (
         <section className="relative overflow-hidden">
             <div className="relative mx-auto max-w-[1440px] xl:h-[840px]">
@@ -49,7 +44,7 @@ export default function HeroFoxFlat() {
                             href="https://t.me/FoxFlat_bot?start=website"
                             target="_blank"
                             rel="noopener noreferrer"
-                            onClick={handleBotClick}
+                            data-ga-placement="home_hero"
                             className={buttonClass("primary", "lg", "w-full sm:w-auto")}
                         >
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

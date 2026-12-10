@@ -133,7 +133,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
     const [lastFormat, setLastFormat] = useState<ContractFormat>("pdf");
     // формат, обраний плашками в блоці завантаження (за замовчуванням PDF)
     const [format, setFormat] = useState<ContractFormat>("pdf");
-    // звідки був останній клік «Завантажити» — для параметра source у подіях
+    // звідки був останній клік «Завантажити» — для параметра ui_source у подіях (не source: GA4 трактує його як джерело трафіку)
     const lastSource = useRef<DownloadSource>("main_button");
     const [showDownloadModal, setShowDownloadModal] = useState(false);
     const [showThanksModal, setShowThanksModal] = useState(false);
@@ -171,7 +171,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
             setLimitUntil(reset);
             gTag.event({
                 action: "contract_download_limit", category: "contract_page", label: "blocked",
-                params: { format: fmt, method, source: lastSource.current },
+                params: { format: fmt, method, ui_source: lastSource.current },
             });
             return false;
         }
@@ -212,7 +212,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
             action: "download_contract_template",
             category: "contract_page",
             label: format === "docx" ? `Word ${label}` : `PDF template ${label}`,
-            params: { format, method, delivery, source: lastSource.current },
+            params: { format, method, delivery, ui_source: lastSource.current },
         });
     };
 
@@ -252,7 +252,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
         // сам клік — окремо від факту отримання файлу, щоб бачити відвал під час очікування
         gTag.event({
             action: "contract_download_click", category: "contract_page", label: `${format}_${source}`,
-            params: { format, source },
+            params: { format, ui_source: source },
         });
         if (!takeDownloadSlot(format, "auto")) return;
         setDownloading(format);
@@ -343,7 +343,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                                 <h2 className="m-0 mb-1.5 text-[15px] font-bold">Що входить у файл</h2>
                                 {DOC_SECTIONS.map((s, i) => (
                                     <button key={s.title} type="button"
-                                            onClick={() => { setPageIndex(QUICK_JUMP[i].page - 1); gTag.event({ action: "preview_page_view", category: "contract_page", label: s.title, params: { page_number: QUICK_JUMP[i].page, source: "quick_jump" } }); }}
+                                            onClick={() => { setPageIndex(QUICK_JUMP[i].page - 1); gTag.event({ action: "preview_page_view", category: "contract_page", label: s.title, params: { page_number: QUICK_JUMP[i].page, ui_source: "quick_jump" } }); }}
                                             className="min-h-11 py-2 flex justify-between items-center gap-3 text-left border-t border-[#F3F0EE] hover:text-accent-text-2">
                                         <span className="flex flex-col">
                                             <span className="text-[15px] font-medium">{s.title}</span>
@@ -490,7 +490,7 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                         </Link>
                     </nav>
                     <a href="https://t.me/FoxFlat_bot?start=website_contract" target="_blank" rel="noopener noreferrer"
-                       onClick={() => gTag.event({ action: "click_telegram_bot", category: "contract_page", label: "website_contract_banner" })}
+                       data-ga-placement="contract_banner"
                        className={buttonClass("primary", "md", "self-stretch md:self-center mt-2 px-6")}>
                         Знайти квартиру через @FoxFlat_bot
                     </a>

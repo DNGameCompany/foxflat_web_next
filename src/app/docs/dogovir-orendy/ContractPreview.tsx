@@ -31,7 +31,7 @@ export default function ContractPreview({
         onIndex(clamped);
         gTag.event({
             action: "preview_page_view", category: "contract_page", label: label ?? `page_${clamped + 1}`,
-            params: { page_number: clamped + 1, source: label ? "quick_jump" : "preview_nav" },
+            params: { page_number: clamped + 1, ui_source: label ? "quick_jump" : "preview_nav" },
         });
     };
     const prev = () => goTo(index - 1);

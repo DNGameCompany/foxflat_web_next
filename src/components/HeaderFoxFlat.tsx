@@ -84,6 +84,7 @@ export default function HeaderFoxFlat() {
                     })}
                     <a
                         href={BOT_URL}
+                        data-ga-placement="header"
                         target="_blank"
                         rel="noopener noreferrer"
                         className={buttonClass('primary', 'sm', 'ml-2')}
@@ -141,6 +142,7 @@ export default function HeaderFoxFlat() {
                     </ul>
                     <a
                         href={BOT_URL}
+                        data-ga-placement="header_menu"
                         target="_blank"
                         rel="noopener noreferrer"
                         className={buttonClass('primary', 'md', 'w-full mt-2')}

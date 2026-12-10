@@ -164,7 +164,7 @@ export default function BlogList({ posts }: { posts: Post[] }) {
                         <p className="m-0 text-base text-muted">Запусти бота і отримуй нові квартири першим</p>
                     </div>
                     <a href="https://t.me/FoxFlat_bot?start=website_blog" target="_blank" rel="noopener noreferrer"
-                       onClick={() => gTag.event({ action: "click_telegram_bot", category: "blog", label: "blog_cta" })}
+                       data-ga-placement="blog_cta"
                        className={buttonClass("primary", "lg", "w-full sm:w-auto px-7")}>
                         Запустити бота
                     </a>

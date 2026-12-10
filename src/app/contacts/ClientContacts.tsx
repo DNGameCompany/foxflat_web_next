@@ -91,7 +91,7 @@ export default function ClientContacts({ pageData }: ClientContactsProps) {
                             <p className="m-0 text-base text-muted">Запусти бота і отримуй нові квартири першим</p>
                         </div>
                         <a href="https://t.me/FoxFlat_bot?start=website_contacts" target="_blank" rel="noopener noreferrer"
-                           onClick={() => gTag.event({ action: 'click_telegram_bot', category: 'contacts_page', label: 'cta' })}
+                           data-ga-placement="contacts_cta"
                            className={buttonClass('primary', 'lg', 'w-full sm:w-auto px-7')}>
                             Запустити бота
                         </a>

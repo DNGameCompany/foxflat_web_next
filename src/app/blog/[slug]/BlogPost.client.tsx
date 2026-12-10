@@ -4,7 +4,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { buttonClass } from "@/src/components/ui/Button";
-import * as gTag from "@/lib/gtag";
 import type { PostFull, TocItem } from "./page";
 
 const CATEGORY_LABEL = {
@@ -82,7 +81,7 @@ export default function BlogPost({ post, html, toc }: { post: PostFull; html: st
             <aside className="mt-12 bg-peach-tint rounded-block px-5 md:px-7 py-5 md:py-6 flex flex-wrap items-center justify-between gap-4">
                 <p className="m-0 text-lg font-bold">Шукаєш квартиру в оренду? Спробуй FoxFlat</p>
                 <a href="https://t.me/FoxFlat_bot?start=website_article" target="_blank" rel="noopener noreferrer"
-                   onClick={() => gTag.event({ action: "click_telegram_bot", category: "blog", label: `article_cta:${post.slug}` })}
+                   data-ga-placement="article_cta"
                    className={buttonClass("primary", "md", "w-full sm:w-auto px-6")}>
                     Запустити бота →
                 </a>

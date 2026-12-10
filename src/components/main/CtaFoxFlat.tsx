@@ -1,14 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { event } from "@/lib/gtag";
 import { buttonClass } from "@/src/components/ui/Button";
 
 export default function CtaFoxFlat() {
-    const handleBotClick = () => {
-        event({ action: "telegram_bot_click", category: "engagement", label: "CTA section bot link" });
-    };
-
     return (
         <section className="max-w-container mx-auto px-4 md:px-6 pt-14 md:pt-[72px]">
             <div className="relative overflow-hidden bg-ink rounded-[28px] md:rounded-block-lg px-6 py-10 md:p-14 min-h-[340px] flex items-center">
@@ -40,7 +35,7 @@ export default function CtaFoxFlat() {
                         href="https://t.me/FoxFlat_bot?start=website"
                         target="_blank"
                         rel="noopener noreferrer"
-                        onClick={handleBotClick}
+                        data-ga-placement="home_cta"
                         className={buttonClass("primary", "lg", "self-start mt-1.5")}
                     >
                         Запустити бота

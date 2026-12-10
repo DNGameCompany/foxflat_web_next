@@ -79,7 +79,7 @@ export default function FooterFoxFlat() {
                             href={BOT_URL}
                             target="_blank"
                             rel="noopener noreferrer"
-                            onClick={() => track("bot_click", "Footer — Запустити бота")}
+                            data-ga-placement="footer"
                             className={buttonClass("primary", "md", "self-start h-12")}
                         >
                             Запустити бота

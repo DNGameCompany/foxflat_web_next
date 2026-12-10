@@ -166,6 +166,8 @@ export default async function HomePage() {
                                         '@type': 'AggregateRating',
                                         ratingValue: avgRating,
                                         ratingCount,
+                                        bestRating: '5',
+                                        worstRating: '1',
                                     },
                                 } : {}),
                             },

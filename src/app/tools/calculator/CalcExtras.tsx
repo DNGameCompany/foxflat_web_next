@@ -139,7 +139,7 @@ export function BotSearchCard({ rent }: { rent: number }) {
                 href="https://t.me/FoxFlat_bot?start=website_calc"
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => gTag.event({ action: "click_telegram_bot", category: "calculator_page", label: "website_calc_banner" })}
+                data-ga-placement="calc_banner"
                 className={buttonClass("primary", "md", "w-full h-12 text-[15px]")}
             >
                 Запустити @FoxFlat_bot
