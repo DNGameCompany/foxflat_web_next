@@ -122,6 +122,36 @@ try {
         if (Math.abs(pages - refPages) <= 1) ok(`PDF ${name}: ${pages} стор. (шаблон — ${refPages}), ${Math.round(bytes.length / 1024)} КБ`);
         else fail(`PDF ${name}: ${pages} стор., а в шаблоні ${refPages}`);
     }
+
+    // простий договір: ті самі дані, 2–4 сторінки разом з актом
+    const S = path.join(tmpdir(), "contract-simple");
+    for (const [name, data] of [["порожній", emptyContract()], ["заповнений", d]]) {
+        const text = contractToText(data, { variant: "simple" });
+        if (/undefined|null|\[object/.test(text)) fail(`простий ${name}: у тексті є undefined/null`);
+        const bytes = await contractPdf(data, fonts, "simple");
+        const pages = (await PDFDocument.load(bytes)).getPageCount();
+        writeFileSync(`${S}-${name === "порожній" ? "empty" : "filled"}.pdf`, bytes);
+        writeFileSync(`${S}-${name === "порожній" ? "empty" : "filled"}.docx`, await Packer.toBuffer(contractDocument(data, "simple")));
+        if (name === "порожній") writeFileSync(`${S}-empty.txt`, text);
+        else writeFileSync(`${S}-filled.txt`, text);
+        if (pages >= 2 && pages <= 4) ok(`простий PDF ${name}: ${pages} стор., ${Math.round(bytes.length / 1024)} КБ`);
+        else fail(`простий PDF ${name}: ${pages} стор. (очікуємо 2–4)`);
+    }
+    const simpleFilled = contractToText(d, { variant: "simple" });
+    const lost = [
+        "м. Київ «01» березня 2027 р.",
+        "Громадянин(ка) Іваненко Іван Іванович (далі — «Орендодавець») та громадянин(ка) Петренко Олена Ігорівна",
+        "для проживання квартиру за адресою: м. Київ, вул. Хрещатик, буд. 1, кв. 10,",
+        "строком на 11 місяців: з «01» березня 2027 р. до «31» січня 2028 р.",
+        "грн (п'ятнадцять тисяч гривень) на місяць і сплачується",
+        "не пізніше 5 числа кожного місяця: банківським переказом на р/р: IBAN UA213223130000026007233566001.",
+        "Електроенергія | ■ Орендар за лічильником □ включено в оренду",
+        "проживатимуть: Петренко Олена Ігорівна, 1 особа.",
+        "в стані: добрий. Зауваження",
+        "Холодильник | 1 | робочий | ",
+    ].filter((s) => !simpleFilled.includes(s));
+    if (!lost.length) ok(`простий заповнений: значення з форми на місці (${S}-filled.txt)`);
+    else fail(`простий договір губить значення: ${lost.join(" | ")}`);
 } finally {
     rmSync(out, { recursive: true, force: true });
 }

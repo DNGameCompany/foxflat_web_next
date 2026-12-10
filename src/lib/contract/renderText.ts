@@ -1,12 +1,14 @@
 /** Документ конструктора як простий текст: для звірки з еталонним шаблоном і для тестів. */
 import { ContractData } from "./data";
-import { Block, Part, PARTY_TITLES, buildContract, resolve, signatureLines } from "./template";
+import { Block, Part, PARTY_TITLES, resolve, signatureLines } from "./template";
+import { buildDocument, type ContractVariant } from "./document";
 
 export interface TextOptions {
     /** Як друкувати порожню лінію; за замовчуванням — «_» потрібної ширини. */
     blank?: (width: number) => string;
     /** Роздільник колонок таблиць; за замовчуванням « | ». */
     cellSep?: string;
+    variant?: ContractVariant;
 }
 
 export function partsToText(parts: Part[], d: ContractData, o: TextOptions = {}): string {
@@ -48,5 +50,5 @@ function blockToLines(b: Block, d: ContractData, o: TextOptions): string[] {
 }
 
 export function contractToText(d: ContractData, o: TextOptions = {}): string {
-    return buildContract(d).flatMap((b) => blockToLines(b, d, o)).join("\n");
+    return buildDocument(d, o.variant).flatMap((b) => blockToLines(b, d, o)).join("\n");
 }

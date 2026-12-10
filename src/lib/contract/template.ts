@@ -30,13 +30,13 @@ export type Block =
     | { k: "signatures"; date: SignDate }
     | { k: "pageBreak" };
 
-type SignDate = "contract" | "start" | "none";
+export type SignDate = "contract" | "start" | "none";
 
 /** Значення поля: текст, складений фрагмент (може містити лінії) або null = порожньо. */
 export type Value = string | Part[] | null;
 
-const blank = (w: number): Blank => ({ blank: w });
-function ref(field: FieldKey, alt?: Part[]): FieldRef {
+export const blank = (w: number): Blank => ({ blank: w });
+export function ref(field: FieldKey, alt?: Part[]): FieldRef {
     return { field, alt };
 }
 
@@ -70,6 +70,7 @@ export const FIELD_KEYS = [
     "tenant.phone",
     "tenant.email",
     "object.kind",
+    "object.kindAcc",
     "object.city",
     "object.street",
     "object.building",
@@ -116,7 +117,7 @@ export type FieldKey = (typeof FIELD_KEYS)[number];
 interface FieldDef { w: number; get: (d: ContractData) => Value }
 
 const CHECK = "■";
-const BOX = "□";
+export const BOX = "□";
 
 const meter = (v: MeterUtility, tenantText: string): Value =>
     v === "tenant" ? [`${CHECK} ${tenantText} ${BOX} включено в оренду`]
@@ -166,6 +167,8 @@ export const FIELDS: Record<FieldKey, FieldDef> = {
     ...partyFields("tenant"),
 
     "object.kind": { w: 0, get: (d) => str(d.object.kind) },
+    // знахідний відмінок для простого договору: «передає … квартиру / кімнату»
+    "object.kindAcc": { w: 0, get: (d) => (d.object.kind === "квартира" ? "квартиру" : d.object.kind === "кімната" ? "кімнату" : null) },
     "object.city": { w: 12, get: (d) => str(d.object.city) },
     "object.street": { w: 12, get: (d) => str(d.object.street) },
     "object.building": { w: 3, get: (d) => str(d.object.building) },
@@ -266,13 +269,30 @@ export const KV_WIDTHS = [34, 66];
 
 // ───────────── текст ─────────────
 
-const t = (s: TemplateStringsArray, ...v: Part[]): Part[] =>
+export const t = (s: TemplateStringsArray, ...v: Part[]): Part[] =>
     s.flatMap((chunk, i) => (i < v.length ? [chunk, v[i]] : [chunk])).filter((x) => x !== "");
 
-const dateLine = (prefix: "date" | "start" | "end"): Part[] =>
+export const dateLine = (prefix: "date" | "start" | "end"): Part[] =>
     t`«${ref(`${prefix}.day` as FieldKey)}» ${ref(`${prefix}.month` as FieldKey)} ${ref(`${prefix}.year` as FieldKey)} р.`;
 
-const blankDate: Part[] = t`«${blank(4)}» ${blank(13)} ${blank(5)} р.`;
+export const blankDate: Part[] = t`«${blank(4)}» ${blank(13)} ${blank(5)} р.`;
+
+/** Хто платить комунальні — однаково в повному і простому договорі. */
+export const UTILITY_ROWS: { label: string; value: Part[] }[] = [
+    { label: "Електроенергія", value: [ref("util.electricity", [`${BOX} Орендар за лічильником ${BOX} включено в оренду`])] },
+    { label: "Газ", value: [ref("util.gas", [`${BOX} Орендар за лічильником ${BOX} включено в оренду`])] },
+    { label: "Холодна/гаряча вода", value: [ref("util.water", [`${BOX} Орендар за лічильником ${BOX} включено в оренду`])] },
+    { label: "Інтернет / TV", value: [ref("util.internet", [`${BOX} Орендар самостійно ${BOX} включено в оренду`])] },
+    { label: "Обслуговування будинку (ОСББ/ЖЕК)", value: [ref("util.building", [`${BOX} Орендар ${BOX} Орендодавець`])] },
+];
+
+/** Показники лічильників на момент передачі. */
+export const METER_ROWS: { label: string; value: Part[] }[] = [
+    { label: "Електрика (день / ніч)", value: t`${ref("meters.elDay")} / ${ref("meters.elNight")} кВт·год` },
+    { label: "Газ", value: t`${ref("meters.gas")} м³` },
+    { label: "Холодна вода", value: t`${ref("meters.coldWater")} м³` },
+    { label: "Гаряча вода", value: t`${ref("meters.hotWater")} м³` },
+];
 
 const HEAD: Block[] = [
     { k: "title", lines: [["ДОГОВІР НАЙМУ (ОРЕНДИ)"], ["ЖИТЛОВОГО ПРИМІЩЕННЯ"]] },
@@ -358,16 +378,7 @@ const SECTION_4: Block[] = [
 const SECTION_5: Block[] = [
     { k: "h", text: "5. КОМУНАЛЬНІ ПОСЛУГИ ТА ВИТРАТИ" },
     { k: "p", parts: ["5.1. Комунальні послуги (електроенергія, газ, вода, вивіз сміття, обслуговування будинку) оплачуються:"] },
-    {
-        k: "kv",
-        rows: [
-            { label: "Електроенергія", value: [ref("util.electricity", [`${BOX} Орендар за лічильником ${BOX} включено в оренду`])] },
-            { label: "Газ", value: [ref("util.gas", [`${BOX} Орендар за лічильником ${BOX} включено в оренду`])] },
-            { label: "Холодна/гаряча вода", value: [ref("util.water", [`${BOX} Орендар за лічильником ${BOX} включено в оренду`])] },
-            { label: "Інтернет / TV", value: [ref("util.internet", [`${BOX} Орендар самостійно ${BOX} включено в оренду`])] },
-            { label: "Обслуговування будинку (ОСББ/ЖЕК)", value: [ref("util.building", [`${BOX} Орендар ${BOX} Орендодавець`])] },
-        ],
-    },
+    { k: "kv", rows: UTILITY_ROWS },
     { k: "p", parts: ["5.2. При передачі Об'єкта Сторони фіксують показники всіх лічильників в Акті прийому-передачі."] },
     { k: "p", parts: ["5.3. Орендодавець зобов'язаний передати Об'єкт без заборгованостей за комунальні послуги. У разі виявлення боргів після заселення — Орендодавець зобов'язаний їх погасити протягом 10 днів."] },
 ];
@@ -479,38 +490,41 @@ const SECTIONS_9_13: Block[] = [
     { k: "signatures", date: "contract" },
 ];
 
-function annex1(d: ContractData): Block[] {
+const cell = (s: string): Part[] => (s.trim() ? [s.trim()] : []);
+
+/** Таблиця «Майно, що передається»: заповнені рядки + порожні для ручного запису. */
+export function inventoryGrid(d: ContractData, blankRows = INVENTORY_BLANK_ROWS): Block {
     const filled = d.inventory.filter((r) => [r.name, r.qty, r.state, r.notes].some((x) => x.trim()));
-    const cell = (s: string): Part[] => (s.trim() ? [s.trim()] : []);
+    return {
+        k: "grid",
+        head: ["Найменування", "К-сть", "Стан", "Примітки"],
+        rows: [
+            ...filled.map((r) => [cell(r.name), cell(r.qty), cell(r.state), cell(r.notes)]),
+            ...Array.from({ length: blankRows }, () => [[], [], [], []] as Part[][]),
+        ],
+    };
+}
+
+/** Таблиця «Стан приміщення». */
+export function premisesGrid(d: ContractData): Block {
+    return {
+        k: "grid",
+        head: ["Елемент", "Стан", "Примітки"],
+        rows: PREMISES_ELEMENTS.map((e) => [[e], cell(d.premises[e]?.state ?? ""), cell(d.premises[e]?.notes ?? "")]),
+    };
+}
+
+function annex1(d: ContractData): Block[] {
     return [
         { k: "pageBreak" },
         { k: "title", lines: [["ДОДАТОК 1"], ["ОПИС МАЙНА ТА СТАН ОБ'ЄКТА"], ["до Договору найму (оренди) від ", ...dateLine("date")]] },
         { k: "p", bold: true, parts: ["Стан приміщення:"] },
-        {
-            k: "grid",
-            head: ["Елемент", "Стан", "Примітки"],
-            rows: PREMISES_ELEMENTS.map((e) => [[e], cell(d.premises[e]?.state ?? ""), cell(d.premises[e]?.notes ?? "")]),
-        },
+        premisesGrid(d),
         { k: "p", bold: true, parts: ["Майно, що передається:"] },
-        {
-            k: "grid",
-            head: ["Найменування", "К-сть", "Стан", "Примітки"],
-            rows: [
-                ...filled.map((r) => [cell(r.name), cell(r.qty), cell(r.state), cell(r.notes)]),
-                ...Array.from({ length: INVENTORY_BLANK_ROWS }, () => [[], [], [], []] as Part[][]),
-            ],
-        },
+        inventoryGrid(d),
         { k: "p", parts: ["(порожні рядки — для ручного запису додаткового майна)"] },
         { k: "p", bold: true, parts: ["Показники лічильників на момент передачі:"] },
-        {
-            k: "kv",
-            rows: [
-                { label: "Електрика (день / ніч)", value: t`${ref("meters.elDay")} / ${ref("meters.elNight")} кВт·год` },
-                { label: "Газ", value: t`${ref("meters.gas")} м³` },
-                { label: "Холодна вода", value: t`${ref("meters.coldWater")} м³` },
-                { label: "Гаряча вода", value: t`${ref("meters.hotWater")} м³` },
-            ],
-        },
+        { k: "kv", rows: METER_ROWS },
         { k: "p", parts: ["Майно та стан Об'єкта перевірено. Претензій не маємо."] },
         { k: "signatures", date: "contract" },
     ];

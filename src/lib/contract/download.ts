@@ -4,10 +4,10 @@
  * лише в момент натискання, тож на швидкість сторінки конструктора не впливають.
  */
 import type { ContractData } from "./data";
+import { VARIANT_INFO, type ContractVariant } from "./document";
 
 export type ContractFormat = "pdf" | "docx";
 
-const FILE_NAME = "dogovir-najmu-zhytla";
 const FONT_URLS = {
     regular: "/fonts/contract/NotoSerif-Regular.ttf",
     bold: "/fonts/contract/NotoSerif-Bold.ttf",
@@ -19,26 +19,26 @@ async function fetchFont(url: string): Promise<ArrayBuffer> {
     return res.arrayBuffer();
 }
 
-export async function buildContractFile(d: ContractData, format: ContractFormat): Promise<Blob> {
+export async function buildContractFile(d: ContractData, format: ContractFormat, variant: ContractVariant = "full"): Promise<Blob> {
     if (format === "docx") {
         const { contractDocxBlob } = await import("./docx.js");
-        return contractDocxBlob(d);
+        return contractDocxBlob(d, variant);
     }
     const [{ contractPdf }, regular, bold] = await Promise.all([
         import("./pdf.js"),
         fetchFont(FONT_URLS.regular),
         fetchFont(FONT_URLS.bold),
     ]);
-    const bytes = await contractPdf(d, { regular, bold });
+    const bytes = await contractPdf(d, { regular, bold }, variant);
     return new Blob([bytes as BlobPart], { type: "application/pdf" });
 }
 
-export async function downloadContract(d: ContractData, format: ContractFormat): Promise<void> {
-    const blob = await buildContractFile(d, format);
+export async function downloadContract(d: ContractData, format: ContractFormat, variant: ContractVariant = "full"): Promise<void> {
+    const blob = await buildContractFile(d, format, variant);
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${FILE_NAME}.${format}`;
+    a.download = `${VARIANT_INFO[variant].file}.${format}`;
     document.body.appendChild(a);
     a.click();
     a.remove();

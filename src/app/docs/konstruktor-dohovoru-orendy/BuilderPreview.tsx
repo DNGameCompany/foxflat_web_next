@@ -3,16 +3,17 @@
 import { forwardRef, Fragment, memo, type ReactNode } from "react";
 import type { ContractData } from "@/src/lib/contract/data";
 import {
-    GRID_WIDTHS, KV_WIDTHS, PARTY_TITLES, buildContract, flatten, signatureLines,
+    GRID_WIDTHS, KV_WIDTHS, PARTY_TITLES, flatten, signatureLines,
     type Block, type Part, type Seg,
 } from "@/src/lib/contract/template";
+import { buildDocument, type ContractVariant } from "@/src/lib/contract/document";
 
 /** Якір блоку для прокрутки прев'ю до розділу поточного кроку. */
 function anchorOf(b: Block): string | null {
     if (b.k === "title") {
         const first = b.lines[0]?.[0];
-        if (first === "ДОГОВІР НАЙМУ (ОРЕНДИ)") return "parties";
-        if (first === "ДОДАТОК 1") return "inventory";
+        if (first === "ДОГОВІР НАЙМУ (ОРЕНДИ)" || first === "ДОГОВІР ОРЕНДИ КВАРТИРИ") return "parties";
+        if (first === "ДОДАТОК 1" || first === "ДОДАТОК") return "inventory";
     }
     if (b.k === "h") {
         if (b.text.startsWith("1. ")) return "object";
@@ -125,8 +126,8 @@ function BlockView({ b, d }: { b: Block; d: ContractData }) {
 }
 
 /** Живий перегляд документа: введені дані підсвічені, порожні поля — лінії, як у файлі. */
-const BuilderPreview = memo(forwardRef<HTMLDivElement, { data: ContractData; narrow?: boolean }>(function BuilderPreview({ data, narrow }, ref) {
-    const blocks = buildContract(data);
+const BuilderPreview = memo(forwardRef<HTMLDivElement, { data: ContractData; variant?: ContractVariant; narrow?: boolean }>(function BuilderPreview({ data, variant = "full", narrow }, ref) {
+    const blocks = buildDocument(data, variant);
     return (
         <div ref={ref} className={`font-['Times_New_Roman',Georgia,serif] text-[13px] leading-[1.45] text-[#1C1C24] ${narrow ? "text-left" : "text-justify hyphens-auto"}`} lang="uk">
             {blocks.map((b, i) => {
