@@ -16,6 +16,22 @@ import { fillStats, filledInSection, isSection, track } from "./builderAnalytics
 import { CellInput, Chips, Field, Group, Row } from "./BuilderFields";
 
 const STORAGE_KEY = "foxflat_contract_builder_v1";
+/** Хто заповнює договір — лише для аналітики, у документ не потрапляє. */
+const ROLE_KEY = "foxflat_contract_builder_role";
+type Role = "landlord" | "tenant" | "agent";
+const ROLES: { label: string; value: Role }[] = [
+    { label: "Орендодавець (власник)", value: "landlord" },
+    { label: "Орендар", value: "tenant" },
+    { label: "Рієлтор / посередник", value: "agent" },
+];
+const loadRole = (): Role | "" => {
+    try {
+        const r = localStorage.getItem(ROLE_KEY);
+        return r === "landlord" || r === "tenant" || r === "agent" ? r : "";
+    } catch {
+        return "";
+    }
+};
 
 const STEPS = [
     { id: "parties", title: "Сторони" },
@@ -90,23 +106,38 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
     const [busy, setBusy] = useState<ContractFormat | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [downloaded, setDownloaded] = useState(false);
+    const [role, setRoleState] = useState<Role | "">("");
+    const roleParam = () => ({ role: role || "unknown" });
     const [restored, setRestored] = useState(false);
     const [prefilledFrom, setPrefilledFrom] = useState<string | null>(null);
     const previewRef = useRef<HTMLDivElement>(null);
     const mobilePreviewRef = useRef<HTMLDivElement>(null);
     const formTopRef = useRef<HTMLDivElement>(null);
     const stepRef = useRef(0);
+    const roleRef = useRef<Role | "">("");
     const startedRef = useRef(false);
     stepRef.current = step;
+    roleRef.current = role;
+
+    const setRole = (r: Role | "") => {
+        setRoleState(r);
+        try {
+            if (r) localStorage.setItem(ROLE_KEY, r);
+            else localStorage.removeItem(ROLE_KEY);
+        } catch { /* ignore */ }
+        track("builder_role_select", r || "cleared", { role: r || "unknown", step_number: stepRef.current + 1 });
+    };
 
     // чернетка: читаємо після монтування (на сервері localStorage немає)
     useEffect(() => {
+        const savedRole = loadRole();
+        setRoleState(savedRole);
         const d = loadDraft();
         if (d && !isEmpty(d)) {
             setData(d);
             setRestored(true);
             startedRef.current = true; // продовження чернетки — не новий старт
-            track("builder_draft_restored", "restored", fillStats(d));
+            track("builder_draft_restored", "restored", { ...fillStats(d), role: savedRole || "unknown" });
         } else {
             // суми з калькулятора — лише в порожню форму, чернетку не перезаписуємо
             const p = takePrefill();
@@ -137,7 +168,7 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
     const update = useCallback((fn: (d: ContractData) => void) => {
         if (!startedRef.current) {
             startedRef.current = true;
-            track("builder_start", STEPS[stepRef.current].id, { step_number: stepRef.current + 1 });
+            track("builder_start", STEPS[stepRef.current].id, { step_number: stepRef.current + 1, role: roleRef.current || "unknown" });
         }
         setData((prev) => {
             const next = structuredClone(prev);
@@ -190,7 +221,8 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
         setRestored(false);
         setPrefilledFrom(null);
         setDownloaded(false);
-        try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+        try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(ROLE_KEY); } catch { /* ignore */ }
+        setRoleState("");
         track("builder_clear", STEPS[step].id, { step_number: step + 1, ...fillStats(data) });
         startedRef.current = false;
         goTo(0, "clear");
@@ -201,7 +233,7 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
         setBusy(format);
         setError(null);
         // у аналітику — лише формат і кількості, без жодних введених даних
-        const stats = { format, step_number: step + 1, ...fillStats(data) };
+        const stats = { format, step_number: step + 1, ...fillStats(data), ...roleParam() };
         track("builder_download_click", format, stats);
         try {
             await downloadContract(data, format);
@@ -256,13 +288,13 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
                         )}
 
                         <div className="flex flex-col gap-7">
-                            {cur.id === "parties" && <StepParties data={data} update={update} />}
+                            {cur.id === "parties" && <StepParties data={data} update={update} role={role} onRole={setRole} />}
                             {cur.id === "object" && <StepObject data={data} update={update} />}
                             {cur.id === "terms" && <StepTerms data={data} update={update} />}
                             {cur.id === "conditions" && <StepConditions data={data} update={update} />}
                             {cur.id === "inventory" && <StepInventory data={data} update={update} />}
                             {cur.id === "download" && (
-                                <StepDownload busy={busy} error={error} downloaded={downloaded} onDownload={download} />
+                                <StepDownload busy={busy} error={error} downloaded={downloaded} onDownload={download} showBot={role !== "landlord" && role !== "agent"} />
                             )}
                         </div>
 
@@ -383,9 +415,16 @@ function PartyFields({ who, data, update }: StepProps & { who: "landlord" | "ten
     );
 }
 
-function StepParties({ data, update }: StepProps) {
+function StepParties({ data, update, role, onRole }: StepProps & { role: Role | ""; onRole: (r: Role | "") => void }) {
     return (
         <>
+            <Chips<Role>
+                label="Хто ви в цьому договорі?"
+                options={ROLES}
+                value={role}
+                onChange={onRole}
+                hint="Необов'язково. Це лише для нашої статистики — у договір не потрапляє."
+            />
             <Group title="Де й коли підписуєте">
                 <Row>
                     <Field label="Місто" value={data.city} onChange={(v) => update((d) => { d.city = v; })} placeholder="Київ" />
@@ -647,12 +686,14 @@ function StepInventory({ data, update }: StepProps) {
 }
 
 function StepDownload({
-    busy, error, downloaded, onDownload,
+    busy, error, downloaded, onDownload, showBot,
 }: {
     busy: ContractFormat | null;
     error: string | null;
     downloaded: boolean;
     onDownload: (f: ContractFormat) => void;
+    /** Бот потрібен тим, хто шукає житло, — власнику й рієлтору картку не показуємо. */
+    showBot: boolean;
 }) {
     return (
         <>
@@ -671,7 +712,7 @@ function StepDownload({
                 {error && <p role="alert" className="m-0 text-sm text-[#B42318]">{error}</p>}
             </Group>
 
-            {downloaded && (
+            {downloaded && showBot && (
                 <section className="bg-peach-tint rounded-[18px] md:rounded-card p-4 md:p-6 flex flex-col gap-3">
                     <h2 className="m-0 text-base md:text-lg font-bold">Ще шукаєте квартиру?</h2>
                     <p className="m-0 text-[15px] leading-[1.55] text-muted">
