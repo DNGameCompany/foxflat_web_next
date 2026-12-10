@@ -66,6 +66,8 @@ export const isSection = (id: string): id is Section => id in SECTION_KEYS;
  *  builder_clear            «Очистити»                             step_number, filled_fields
  *  builder_role_select      обрали «хто ви в договорі»             role (landlord|tenant|agent|unknown), step_number
  *                           role також додається до builder_start, builder_draft_restored і builder_download_*
+ *  builder_variant_select   обрали «повний / простий»               variant (full|simple), step_number
+ *                           variant також додається до builder_start, builder_draft_restored і builder_download_*
  *  builder_prefill_applied  форма заповнена сумами з калькулятора  placement, filled_fields, filled_steps
  *  builder_entry_click      клік у конструктор з іншої сторінки    placement (header, header_menu, footer, footer_mobile,
  *                           (src/components/ContractBuilderLink)    home_tools, calc_card, checklist_card, article_card,

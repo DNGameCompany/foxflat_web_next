@@ -7,7 +7,8 @@
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, PDFFont, PDFPage, rgb } from "pdf-lib";
 import { ContractData } from "./data";
-import { Block, GRID_WIDTHS, KV_WIDTHS, PARTY_TITLES, Part, Seg, buildContract, flatten, signatureLines } from "./template";
+import { Block, GRID_WIDTHS, KV_WIDTHS, PARTY_TITLES, Part, Seg, flatten, signatureLines } from "./template";
+import { VARIANT_INFO, buildDocument, type ContractVariant } from "./document";
 
 export interface ContractFonts {
     regular: ArrayBuffer | Uint8Array;
@@ -328,16 +329,16 @@ function renderBlock(w: Writer, b: Block, d: ContractData, next?: Block) {
     }
 }
 
-export async function contractPdf(d: ContractData, fonts: ContractFonts): Promise<Uint8Array> {
+export async function contractPdf(d: ContractData, fonts: ContractFonts, variant: ContractVariant = "full"): Promise<Uint8Array> {
     const doc = await PDFDocument.create();
     doc.registerFontkit(fontkit);
-    doc.setTitle("Договір найму (оренди) житлового приміщення");
+    doc.setTitle(VARIANT_INFO[variant].title);
     doc.setCreator("FoxFlat.com.ua");
     doc.setProducer("FoxFlat.com.ua");
     const regular = await doc.embedFont(fonts.regular, { subset: true });
     const bold = await doc.embedFont(fonts.bold, { subset: true });
     const w = new Writer(doc, regular, bold);
-    const blocks = buildContract(d);
+    const blocks = buildDocument(d, variant);
     blocks.forEach((b, i) => renderBlock(w, b, d, blocks[i + 1]));
     w.decorate();
     return doc.save();

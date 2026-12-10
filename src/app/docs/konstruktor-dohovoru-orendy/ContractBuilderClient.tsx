@@ -10,6 +10,7 @@ import {
 } from "@/src/lib/contract/data";
 import { addMonthsMinusDay, formatDate, parseAmount, uahInWords } from "@/src/lib/contract/format";
 import { downloadContract, type ContractFormat } from "@/src/lib/contract/download";
+import type { ContractVariant } from "@/src/lib/contract/document";
 import { PREFILL_KEY, type BuilderPrefill } from "@/src/components/ContractBuilderLink";
 import BuilderPreview from "./BuilderPreview";
 import { fillStats, filledInSection, isSection, track } from "./builderAnalytics";
@@ -24,6 +25,19 @@ const ROLES: { label: string; value: Role }[] = [
     { label: "Орендар", value: "tenant" },
     { label: "Рієлтор / посередник", value: "agent" },
 ];
+/** Повний (9 стор.) чи простий (3 стор.) договір — зберігаємо окремо від даних форми. */
+const VARIANT_KEY = "foxflat_contract_builder_variant";
+const VARIANTS: { label: string; value: ContractVariant }[] = [
+    { label: "Повний — 9 сторінок", value: "full" },
+    { label: "Простий — 3 сторінки", value: "simple" },
+];
+const loadVariant = (): ContractVariant => {
+    try {
+        return localStorage.getItem(VARIANT_KEY) === "simple" ? "simple" : "full";
+    } catch {
+        return "full";
+    }
+};
 const loadRole = (): Role | "" => {
     try {
         const r = localStorage.getItem(ROLE_KEY);
@@ -107,6 +121,7 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
     const [error, setError] = useState<string | null>(null);
     const [downloaded, setDownloaded] = useState(false);
     const [role, setRoleState] = useState<Role | "">("");
+    const [variant, setVariantState] = useState<ContractVariant>("full");
     const roleParam = () => ({ role: role || "unknown" });
     const [restored, setRestored] = useState(false);
     const [prefilledFrom, setPrefilledFrom] = useState<string | null>(null);
@@ -115,9 +130,22 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
     const formTopRef = useRef<HTMLDivElement>(null);
     const stepRef = useRef(0);
     const roleRef = useRef<Role | "">("");
+    const variantRef = useRef<ContractVariant>("full");
     const startedRef = useRef(false);
     stepRef.current = step;
     roleRef.current = role;
+    variantRef.current = variant;
+
+    const setVariant = (v: ContractVariant | "") => {
+        // повторний клік по обраному не скидає вибір: варіант є завжди
+        if (!v || v === variant) return;
+        setVariantState(v);
+        try {
+            if (v === "simple") localStorage.setItem(VARIANT_KEY, v);
+            else localStorage.removeItem(VARIANT_KEY);
+        } catch { /* ignore */ }
+        track("builder_variant_select", v, { variant: v, step_number: stepRef.current + 1 });
+    };
 
     const setRole = (r: Role | "") => {
         setRoleState(r);
@@ -132,12 +160,15 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
     useEffect(() => {
         const savedRole = loadRole();
         setRoleState(savedRole);
+        const savedVariant = loadVariant();
+        setVariantState(savedVariant);
+        variantRef.current = savedVariant;
         const d = loadDraft();
         if (d && !isEmpty(d)) {
             setData(d);
             setRestored(true);
             startedRef.current = true; // продовження чернетки — не новий старт
-            track("builder_draft_restored", "restored", { ...fillStats(d), role: savedRole || "unknown" });
+            track("builder_draft_restored", "restored", { ...fillStats(d), role: savedRole || "unknown", variant: savedVariant });
         } else {
             // суми з калькулятора — лише в порожню форму, чернетку не перезаписуємо
             const p = takePrefill();
@@ -168,7 +199,7 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
     const update = useCallback((fn: (d: ContractData) => void) => {
         if (!startedRef.current) {
             startedRef.current = true;
-            track("builder_start", STEPS[stepRef.current].id, { step_number: stepRef.current + 1, role: roleRef.current || "unknown" });
+            track("builder_start", STEPS[stepRef.current].id, { step_number: stepRef.current + 1, role: roleRef.current || "unknown", variant: variantRef.current });
         }
         setData((prev) => {
             const next = structuredClone(prev);
@@ -221,8 +252,9 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
         setRestored(false);
         setPrefilledFrom(null);
         setDownloaded(false);
-        try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(ROLE_KEY); } catch { /* ignore */ }
+        try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(ROLE_KEY); localStorage.removeItem(VARIANT_KEY); } catch { /* ignore */ }
         setRoleState("");
+        setVariantState("full");
         track("builder_clear", STEPS[step].id, { step_number: step + 1, ...fillStats(data) });
         startedRef.current = false;
         goTo(0, "clear");
@@ -233,10 +265,10 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
         setBusy(format);
         setError(null);
         // у аналітику — лише формат і кількості, без жодних введених даних
-        const stats = { format, step_number: step + 1, ...fillStats(data), ...roleParam() };
+        const stats = { format, step_number: step + 1, ...fillStats(data), ...roleParam(), variant };
         track("builder_download_click", format, stats);
         try {
-            await downloadContract(data, format);
+            await downloadContract(data, format, variant);
             setDownloaded(true);
             track("builder_download_success", format, stats);
         } catch (e) {
@@ -288,13 +320,13 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
                         )}
 
                         <div className="flex flex-col gap-7">
-                            {cur.id === "parties" && <StepParties data={data} update={update} role={role} onRole={setRole} />}
-                            {cur.id === "object" && <StepObject data={data} update={update} />}
-                            {cur.id === "terms" && <StepTerms data={data} update={update} />}
-                            {cur.id === "conditions" && <StepConditions data={data} update={update} />}
-                            {cur.id === "inventory" && <StepInventory data={data} update={update} />}
+                            {cur.id === "parties" && <StepParties data={data} update={update} role={role} onRole={setRole} variant={variant} onVariant={setVariant} />}
+                            {cur.id === "object" && <StepObject data={data} update={update} simple={variant === "simple"} />}
+                            {cur.id === "terms" && <StepTerms data={data} update={update} simple={variant === "simple"} />}
+                            {cur.id === "conditions" && <StepConditions data={data} update={update} simple={variant === "simple"} />}
+                            {cur.id === "inventory" && <StepInventory data={data} update={update} simple={variant === "simple"} />}
                             {cur.id === "download" && (
-                                <StepDownload busy={busy} error={error} downloaded={downloaded} onDownload={download} showBot={role !== "landlord" && role !== "agent"} />
+                                <StepDownload busy={busy} error={error} downloaded={downloaded} onDownload={download} simple={variant === "simple"} showBot={role !== "landlord" && role !== "agent"} />
                             )}
                         </div>
 
@@ -332,7 +364,7 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
                             </span>
                         </div>
                         <div data-preview-scroll className="bg-surface border border-line rounded-card shadow-card overflow-y-auto max-h-[calc(100vh-6rem)] px-8 py-7">
-                            <BuilderPreview ref={previewRef} data={data} />
+                            <BuilderPreview ref={previewRef} data={data} variant={variant} />
                         </div>
                     </aside>
                 </div>
@@ -351,7 +383,7 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
                     </div>
                     <div data-preview-scroll className="flex-1 overflow-y-auto p-3">
                         <div className="bg-surface border border-line rounded-[18px] px-4 py-5">
-                            <BuilderPreview ref={mobilePreviewRef} data={data} narrow />
+                            <BuilderPreview ref={mobilePreviewRef} data={data} variant={variant} narrow />
                         </div>
                     </div>
                 </div>
@@ -392,7 +424,7 @@ function Stepper({ step, onPick }: { step: number; onPick: (i: number) => void }
     );
 }
 
-type StepProps = { data: ContractData; update: (fn: (d: ContractData) => void) => void };
+type StepProps = { data: ContractData; update: (fn: (d: ContractData) => void) => void; simple?: boolean };
 
 function PartyFields({ who, data, update }: StepProps & { who: "landlord" | "tenant" }) {
     const p = data[who];
@@ -415,9 +447,23 @@ function PartyFields({ who, data, update }: StepProps & { who: "landlord" | "ten
     );
 }
 
-function StepParties({ data, update, role, onRole }: StepProps & { role: Role | ""; onRole: (r: Role | "") => void }) {
+function StepParties({ data, update, role, onRole, variant, onVariant }: StepProps & {
+    role: Role | "";
+    onRole: (r: Role | "") => void;
+    variant: ContractVariant;
+    onVariant: (v: ContractVariant | "") => void;
+}) {
     return (
         <>
+            <Chips<ContractVariant>
+                label="Який договір складаємо?"
+                options={VARIANTS}
+                value={variant}
+                onChange={onVariant}
+                hint={variant === "simple"
+                    ? "Коротко: сторони, квартира, строк, оплата, застава, обов'язки, розірвання + акт прийому-передачі з описом майна. Без пені, кадастрового номера й правової довідки."
+                    : "Детально: пеня, умови розірвання з компенсацією, опис майна, акти прийому-передачі й повернення, правова довідка."}
+            />
             <Chips<Role>
                 label="Хто ви в цьому договорі?"
                 options={ROLES}
@@ -441,7 +487,7 @@ function StepParties({ data, update, role, onRole }: StepProps & { role: Role | 
     );
 }
 
-function StepObject({ data, update }: StepProps) {
+function StepObject({ data, update, simple }: StepProps) {
     const o = data.object;
     const set = (k: keyof ContractData["object"]) => (v: string) => update((d) => { (d.object[k] as string) = v; });
     return (
@@ -457,18 +503,19 @@ function StepObject({ data, update }: StepProps) {
                     <Field label="Місто" value={o.city} onChange={set("city")} placeholder={data.city || "Київ"} />
                     <Field label="Вулиця" value={o.street} onChange={set("street")} />
                 </Row>
-                <Row cols={4}>
+                {/* у простому договорі немає поверху, житлової площі й кадастрового номера */}
+                <Row cols={simple ? 2 : 4}>
                     <Field label="Будинок" value={o.building} onChange={set("building")} />
                     <Field label="Квартира" value={o.apartment} onChange={set("apartment")} />
-                    <Field label="Поверх" value={o.floor} onChange={set("floor")} inputMode="numeric" />
-                    <Field label="Поверхів" value={o.floors} onChange={set("floors")} inputMode="numeric" />
+                    {!simple && <Field label="Поверх" value={o.floor} onChange={set("floor")} inputMode="numeric" />}
+                    {!simple && <Field label="Поверхів" value={o.floors} onChange={set("floors")} inputMode="numeric" />}
                 </Row>
-                <Row cols={3}>
+                <Row cols={simple ? 2 : 3}>
                     <Field label="Загальна площа, м²" value={o.areaTotal} onChange={set("areaTotal")} inputMode="decimal" />
-                    <Field label="Житлова, м²" value={o.areaLiving} onChange={set("areaLiving")} inputMode="decimal" />
+                    {!simple && <Field label="Житлова, м²" value={o.areaLiving} onChange={set("areaLiving")} inputMode="decimal" />}
                     <Field label="Кімнат" value={o.rooms} onChange={set("rooms")} inputMode="numeric" />
                 </Row>
-                <Field label="Кадастровий номер" value={o.cadastral} onChange={set("cadastral")} hint="Необов'язково; для квартир часто відсутній." />
+                {!simple && <Field label="Кадастровий номер" value={o.cadastral} onChange={set("cadastral")} hint="Необов'язково; для квартир часто відсутній." />}
             </Group>
             <Group title="Право власності та мешканці">
                 <Field
@@ -489,7 +536,7 @@ function StepObject({ data, update }: StepProps) {
     );
 }
 
-function StepTerms({ data, update }: StepProps) {
+function StepTerms({ data, update, simple }: StepProps) {
     const { term, rent, deposit } = data;
     const months = Number(term.months);
     const autoEnd = term.start ? addMonthsMinusDay(term.start, months) : null;
@@ -530,10 +577,10 @@ function StepTerms({ data, update }: StepProps) {
                 {rent.method !== "cash" && (
                     <Field label="IBAN орендодавця" value={rent.iban} onChange={(v) => update((d) => { d.rent.iban = v; })} placeholder="UA00 0000 0000 0000 0000 0000 0000 0" warn={warnIban(rent.iban)} />
                 )}
-                <Row>
+                {!simple && <Row>
                     <Field label="Пеня після … днів прострочення" value={rent.lateDays} onChange={(v) => update((d) => { d.rent.lateDays = v; })} inputMode="numeric" placeholder="5" warn={warnNumber(rent.lateDays)} />
                     <Field label="Пеня, % від боргу за день" value={rent.penaltyPct} onChange={(v) => update((d) => { d.rent.penaltyPct = v; })} inputMode="decimal" placeholder="0,1" />
-                </Row>
+                </Row>}
             </Group>
             <Group title="Застава (забезпечувальний платіж)">
                 <Row>
@@ -550,14 +597,14 @@ const METER_OPTIONS: { label: string; value: Exclude<MeterUtility, ""> }[] = [
     { label: "Включено в оренду", value: "included" },
 ];
 
-function StepConditions({ data, update }: StepProps) {
+function StepConditions({ data, update, simple }: StepProps) {
     const u = data.utilities;
     const meter = (k: "electricity" | "gas" | "water", label: string) => (
         <Chips<Exclude<MeterUtility, "">> label={label} options={METER_OPTIONS} value={u[k]} onChange={(v) => update((d) => { d.utilities[k] = v; })} />
     );
     return (
         <>
-            <Group title="Хто платить комунальні (п. 5.1)" note="Не обрано — у договорі лишаться обидва квадратики, щоб позначити від руки.">
+            <Group title={simple ? "Хто платить комунальні (п. 3.3)" : "Хто платить комунальні (п. 5.1)"} note="Не обрано — у договорі лишаться обидва квадратики, щоб позначити від руки.">
                 {meter("electricity", "Електроенергія")}
                 {meter("gas", "Газ")}
                 {meter("water", "Холодна / гаряча вода")}
@@ -574,7 +621,7 @@ function StepConditions({ data, update }: StepProps) {
                     onChange={(v) => update((d) => { d.utilities.building = v; })}
                 />
             </Group>
-            <Group title="Стан квартири (п. 7.1)">
+            <Group title={simple ? "Стан квартири (акт прийому-передачі)" : "Стан квартири (п. 7.1)"}>
                 <Chips<Exclude<Condition, "">>
                     label="Стан на момент передачі"
                     options={[
@@ -586,7 +633,7 @@ function StepConditions({ data, update }: StepProps) {
                     onChange={(v) => update((d) => { d.condition = v; })}
                 />
             </Group>
-            <Group title="Дострокове розірвання (розд. 8)">
+            {!simple && <Group title="Дострокове розірвання (розд. 8)">
                 <Row>
                     <Field
                         label="Попередити за … днів (п. 8.3)"
@@ -606,18 +653,18 @@ function StepConditions({ data, update }: StepProps) {
                         hint="Якщо власник розриває без підстав."
                     />
                 </Row>
-            </Group>
+            </Group>}
         </>
     );
 }
 
-function StepInventory({ data, update }: StepProps) {
+function StepInventory({ data, update, simple }: StepProps) {
     const inv = data.inventory;
     const setInv = (i: number, k: keyof ContractData["inventory"][number]) => (v: string) => update((d) => { d.inventory[i][k] = v; });
     const customised = JSON.stringify(inv.map((r) => r.name)) !== JSON.stringify(DEFAULT_INVENTORY);
     return (
         <>
-            <Group title="Стан приміщення" note="Опишіть, як є: подряпини, сколи, плями. Це захищає заставу при виїзді.">
+            <Group title="Стан приміщення" note={simple ? "Опишіть, як є: подряпини, сколи, плями. Це захищає заставу при виїзді. Якщо залишити порожнім, в акті буде рядок для зауважень від руки." : "Опишіть, як є: подряпини, сколи, плями. Це захищає заставу при виїзді."}>
                 <div className="flex flex-col gap-3">
                     {PREMISES_ELEMENTS.map((el) => (
                         <div key={el} className="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)_minmax(0,1.3fr)] sm:items-center">
@@ -629,7 +676,7 @@ function StepInventory({ data, update }: StepProps) {
                 </div>
             </Group>
 
-            <Group title="Майно, що передається" note="Рядки з порожньою назвою не потрапляють у документ. Під списком завжди лишаються 6 порожніх рядків для ручного запису.">
+            <Group title="Майно, що передається" note={`Рядки з порожньою назвою не потрапляють у документ. Під списком завжди лишаються ${simple ? "3 порожні рядки" : "6 порожніх рядків"} для ручного запису.`}>
                 <div className="flex flex-col gap-3">
                     {inv.map((r, i) => (
                         <div key={i} className="grid gap-2 grid-cols-[minmax(0,1fr)_64px_44px] sm:grid-cols-[minmax(0,1.4fr)_64px_minmax(0,1fr)_minmax(0,1fr)_44px] items-center pb-3 border-b border-[#F3F0EE] sm:pb-0 sm:border-0">
@@ -686,8 +733,9 @@ function StepInventory({ data, update }: StepProps) {
 }
 
 function StepDownload({
-    busy, error, downloaded, onDownload, showBot,
+    busy, error, downloaded, onDownload, showBot, simple,
 }: {
+    simple?: boolean;
     busy: ContractFormat | null;
     error: string | null;
     downloaded: boolean;
@@ -697,7 +745,7 @@ function StepDownload({
 }) {
     return (
         <>
-            <Group title="Завантажте договір" note="Договір, опис майна, акт прийому-передачі, акт повернення і правова довідка — одним файлом. Роздрукуйте у двох примірниках.">
+            <Group title="Завантажте договір" note={simple ? "Простий договір і акт прийому-передачі з описом майна — 3 сторінки одним файлом. Роздрукуйте у двох примірниках." : "Договір, опис майна, акт прийому-передачі, акт повернення і правова довідка — одним файлом. Роздрукуйте у двох примірниках."}>
                 <div className="grid gap-3 sm:grid-cols-2">
                     <button type="button" disabled={!!busy} onClick={() => onDownload("pdf")} className={buttonClass("primary", "lg", "w-full")}>
                         {busy === "pdf" ? "Формуємо PDF…" : "Завантажити PDF"}

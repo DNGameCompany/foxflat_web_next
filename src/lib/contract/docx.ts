@@ -7,7 +7,8 @@ import {
     ShadingType, Table, TableCell, TableRow, TextRun, VerticalAlign, WidthType,
 } from "docx";
 import { ContractData } from "./data";
-import { Block, GRID_WIDTHS, KV_WIDTHS, PARTY_TITLES, Part, Seg, buildContract, flatten, signatureLines } from "./template";
+import { Block, GRID_WIDTHS, KV_WIDTHS, PARTY_TITLES, Part, Seg, flatten, signatureLines } from "./template";
+import { VARIANT_INFO, buildDocument, type ContractVariant } from "./document";
 
 const FONT = "Times New Roman";
 const SYMBOL_FONT = "Segoe UI Symbol"; // ■ □ ⚠ — як у шаблоні
@@ -127,10 +128,10 @@ function blockToDocx(b: Block, d: ContractData, next?: Block): (Paragraph | Tabl
 
 const markRun = (text: string) => new TextRun({ text, font: "Arial", size: 16, italics: true, color: GREY });
 
-export function contractDocument(d: ContractData): Document {
+export function contractDocument(d: ContractData, variant: ContractVariant = "full"): Document {
     return new Document({
         creator: "FoxFlat.com.ua",
-        title: "Договір найму (оренди) житлового приміщення",
+        title: VARIANT_INFO[variant].title,
         styles: { default: { document: { run: { font: FONT, size: SIZE } } } },
         sections: [{
             properties: {
@@ -154,12 +155,12 @@ export function contractDocument(d: ContractData): Document {
                     })],
                 }),
             },
-            children: buildContract(d).flatMap((b, i, all) => blockToDocx(b, d, all[i + 1])),
+            children: buildDocument(d, variant).flatMap((b, i, all) => blockToDocx(b, d, all[i + 1])),
         }],
     });
 }
 
 /** Готовий .docx для завантаження в браузері. */
-export function contractDocxBlob(d: ContractData): Promise<Blob> {
-    return Packer.toBlob(contractDocument(d));
+export function contractDocxBlob(d: ContractData, variant: ContractVariant = "full"): Promise<Blob> {
+    return Packer.toBlob(contractDocument(d, variant));
 }
