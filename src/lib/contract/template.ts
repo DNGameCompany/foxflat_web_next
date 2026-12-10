@@ -24,7 +24,7 @@ export type Block =
     | { k: "center"; parts: Part[] } // по центру
     | { k: "h"; text: string } // заголовок розділу
     | { k: "p"; parts: Part[]; bold?: boolean }
-    | { k: "list"; lead?: Part[]; items: Part[][] } // «lead» жирним, далі пункти з «•»
+    | { k: "list"; lead?: Part[]; boldLead?: boolean; items: Part[][] } // вступ, далі пункти з «•»
     | { k: "kv"; rows: { label: string; value: Part[] }[] } // таблиця «назва — значення»
     | { k: "grid"; head: string[]; rows: Part[][][] } // таблиця з шапкою
     | { k: "signatures"; date: SignDate }
@@ -119,13 +119,13 @@ const CHECK = "■";
 const BOX = "□";
 
 const meter = (v: MeterUtility, tenantText: string): Value =>
-    v === "tenant" ? `${CHECK} ${tenantText} ${BOX} включено в оренду`
-        : v === "included" ? `${BOX} ${tenantText} ${CHECK} включено в оренду`
+    v === "tenant" ? [`${CHECK} ${tenantText} ${BOX} включено в оренду`]
+        : v === "included" ? [`${BOX} ${tenantText} ${CHECK} включено в оренду`]
             : null;
 
 const buildingFee = (v: BuildingFee): Value =>
-    v === "tenant" ? `${CHECK} Орендар ${BOX} Орендодавець`
-        : v === "landlord" ? `${BOX} Орендар ${CHECK} Орендодавець`
+    v === "tenant" ? [`${CHECK} Орендар ${BOX} Орендодавець`]
+        : v === "landlord" ? [`${BOX} Орендар ${CHECK} Орендодавець`]
             : null;
 
 function termEnd(d: ContractData): string | null {
@@ -234,6 +234,35 @@ export function resolve(r: FieldRef, d: ContractData): Part[] {
     if (v === null) return r.alt ?? [blank(FIELDS[r.field].w)];
     return typeof v === "string" ? [v] : v;
 }
+
+/** Фрагмент для рендерерів Word/PDF: текст шаблону, введене значення (filled) або лінія. */
+export type Seg = { text: string; filled?: boolean } | { blank: number };
+
+/** Частини → плоский список фрагментів; значення, введені людиною, позначені filled. */
+export function flatten(parts: Part[], d: ContractData): Seg[] {
+    const out: Seg[] = [];
+    const push = (s: Seg) => {
+        const last = out[out.length - 1];
+        // сусідні фрагменти одного типу зливаємо, щоб у Word не було сотень дрібних run-ів
+        if (last && "text" in last && "text" in s && !!last.filled === !!s.filled) last.text += s.text;
+        else out.push(s);
+    };
+    for (const p of parts) {
+        if (typeof p === "string") push({ text: p });
+        else if ("blank" in p) push(p);
+        else {
+            const v = FIELDS[p.field].get(d);
+            if (v === null) flatten(p.alt ?? [blank(FIELDS[p.field].w)], d).forEach(push);
+            else if (typeof v === "string") push({ text: v, filled: true });
+            else flatten(v, d).forEach(push);
+        }
+    }
+    return out;
+}
+
+/** Ширини колонок таблиць у відсотках (Word і PDF) — за кількістю колонок. */
+export const GRID_WIDTHS: Record<number, number[]> = { 2: [22, 78], 3: [30, 26, 44], 4: [34, 10, 22, 34] };
+export const KV_WIDTHS = [34, 66];
 
 // ───────────── текст ─────────────
 
@@ -348,6 +377,7 @@ const SECTION_6: Block[] = [
     {
         k: "list",
         lead: ["6.1. Орендодавець зобов'язаний:"],
+        boldLead: true,
         items: [
             ["передати Об'єкт у стані, придатному для проживання, разом з усім майном згідно з Описом (Додаток 1);"],
             ["не перешкоджати Орендарю у здійсненні правомірного користування Об'єктом;"],
@@ -360,6 +390,7 @@ const SECTION_6: Block[] = [
     {
         k: "list",
         lead: ["6.2. Орендар зобов'язаний:"],
+        boldLead: true,
         items: [
             ["використовувати Об'єкт виключно для проживання;"],
             ["своєчасно сплачувати орендну плату та комунальні послуги;"],
@@ -373,6 +404,7 @@ const SECTION_6: Block[] = [
     {
         k: "list",
         lead: ["6.3. Орендар має право:"],
+        boldLead: true,
         items: [
             ["на пріоритетне поновлення Договору на новий строк (ст. 777 ЦКУ);"],
             ["вимагати зменшення орендної плати у разі погіршення стану Об'єкта не з його вини;"],

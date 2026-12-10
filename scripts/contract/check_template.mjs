@@ -1,15 +1,19 @@
 // Звірка тексту конструктора з еталонним шаблоном docx + перевірка форматування.
 //   npm run contract:check
 // 1) порожня форма → текст слово в слово як у private/docs/dogovir-najmu-zhytla-shablon.docx (поля = ⟦F⟧);
-// 2) сума прописом, дати, заповнений приклад.
+// 2) сума прописом, дати, заповнений приклад;
+// 3) генератори: порожній Word = той самий текст, PDF збирається і має стільки ж сторінок, скільки еталонний.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
-const out = mkdtempSync(path.join(tmpdir(), "contract-check-"));
+// усередині репо, щоб скомпільований код знаходив docx / pdf-lib у node_modules
+const out = path.join(root, "node_modules/.cache/contract-check");
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
 let failed = 0;
 const fail = (msg) => { failed++; console.error("✗", msg); };
 const ok = (msg) => console.log("✓", msg);
@@ -18,9 +22,9 @@ const GLUED = { "ДОГОВОРУОсновні": ["ДОГОВОРУ", "Осно
 try {
     execFileSync(process.execPath, [
         path.join(root, "node_modules/typescript/bin/tsc"),
-        "--outDir", out, "--module", "commonjs", "--target", "es2020", "--moduleResolution", "node",
+        "--outDir", out, "--module", "commonjs", "--target", "es2020", "--moduleResolution", "node", "--esModuleInterop",
         "--strict", "--skipLibCheck", "--rootDir", path.join(root, "src/lib/contract"),
-        ...["format", "data", "template", "renderText"].map((f) => path.join(root, `src/lib/contract/${f}.ts`)),
+        ...["format", "data", "template", "renderText", "docx", "pdf"].map((f) => path.join(root, `src/lib/contract/${f}.ts`)),
     ], { stdio: "inherit" });
     writeFileSync(path.join(out, "package.json"), '{"type":"commonjs"}');
     const require = createRequire(path.join(out, "x.js"));
@@ -29,10 +33,10 @@ try {
     const fmt = require("./format.js");
 
     // 1. дослівна звірка
-    const ref = JSON.parse(execFileSync("python", [
-        path.join(root, "scripts/contract/docx_tokens.py"),
-        path.join(root, "private/docs/dogovir-najmu-zhytla-shablon.docx"),
-    ], { encoding: "utf8", env: { ...process.env, PYTHONIOENCODING: "utf8" } }))
+    const tokens = (file, ...flags) => JSON.parse(execFileSync("python", [
+        path.join(root, "scripts/contract/docx_tokens.py"), file, ...flags,
+    ], { encoding: "utf8", env: { ...process.env, PYTHONIOENCODING: "utf8" } }));
+    const ref = tokens(path.join(root, "private/docs/dogovir-najmu-zhytla-shablon.docx"))
         // у docx заголовок і підзаголовок довідки — сусідні фрагменти без пробілу між ними
         .flatMap((tok) => GLUED[tok] ?? [tok]);
     const mine = contractToText(emptyContract(), { blank: () => " ⟦F⟧ ", cellSep: " " }).replace(/\f/g, " ").split(/\s+/).filter(Boolean);
@@ -92,6 +96,32 @@ try {
     const missing = expect.filter((s) => !sample.includes(s));
     missing.forEach((s) => fail(`у заповненому прикладі немає: ${s}`));
     if (!missing.length) ok(`заповнений приклад: ${expect.length} фрагментів (${path.join(tmpdir(), "contract-sample.txt")})`);
+    // 4. генератори
+    const { Packer } = require("docx");
+    const { PDFDocument } = require("pdf-lib");
+    const { contractDocument } = require("./docx.js");
+    const { contractPdf } = require("./pdf.js");
+    const emptyDocx = path.join(out, "empty.docx");
+    writeFileSync(emptyDocx, await Packer.toBuffer(contractDocument(emptyContract())));
+    const fromWord = tokens(emptyDocx, "--blanks");
+    const refFlat = ref.filter((t) => t !== "•");
+    if (fromWord.join(" ") === refFlat.join(" ")) ok(`Word: порожній документ = шаблон (${fromWord.length} слів)`);
+    else {
+        const i = fromWord.findIndex((t, k) => t !== refFlat[k]);
+        fail(`Word розходиться з шаблоном на слові ${i}: …${fromWord.slice(Math.max(0, i - 6), i + 6).join(" ")}`);
+    }
+    await Packer.toBuffer(contractDocument(d));
+    const fonts = {
+        regular: readFileSync(path.join(root, "public/fonts/contract/NotoSerif-Regular.ttf")),
+        bold: readFileSync(path.join(root, "public/fonts/contract/NotoSerif-Bold.ttf")),
+    };
+    const refPages = (await PDFDocument.load(readFileSync(path.join(root, "private/docs/dogovir-najmu-zhytla-shablon.pdf")))).getPageCount();
+    for (const [name, data] of [["порожній", emptyContract()], ["заповнений", d]]) {
+        const bytes = await contractPdf(data, fonts);
+        const pages = (await PDFDocument.load(bytes)).getPageCount();
+        if (Math.abs(pages - refPages) <= 1) ok(`PDF ${name}: ${pages} стор. (шаблон — ${refPages}), ${Math.round(bytes.length / 1024)} КБ`);
+        else fail(`PDF ${name}: ${pages} стор., а в шаблоні ${refPages}`);
+    }
 } finally {
     rmSync(out, { recursive: true, force: true });
 }
