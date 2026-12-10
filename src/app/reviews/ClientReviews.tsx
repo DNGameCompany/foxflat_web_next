@@ -105,18 +105,21 @@ export default function ClientReviews({ reviews, schemaData }: ClientReviewsProp
         '@type': 'SoftwareApplication',
         operatingSystem: 'Telegram',
         applicationCategory: 'BusinessApplication',
-        aggregateRating: {
+        // Google відхиляє aggregateRating з reviewCount 0, тож без відгуків розмітку рейтингу не віддаємо
+        aggregateRating: allReviews.length > 0 ? {
             '@type': 'AggregateRating',
             ratingValue: avgRating,
             reviewCount: allReviews.length,
-        },
-        review: allReviews.map((r) => ({
+            bestRating: '5',
+            worstRating: '1',
+        } : undefined,
+        review: allReviews.length > 0 ? allReviews.map((r) => ({
             '@type': 'Review',
             author: { '@type': 'Person', name: r.name },
             reviewBody: r.text,
-            reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: '5' },
+            reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: '5', worstRating: '1' },
             datePublished: r.date ?? undefined,
-        })),
+        })) : undefined,
     };
 
     const count = allReviews.length;
