@@ -6,6 +6,7 @@ import HeaderFoxFlat from "@/src/components/HeaderFoxFlat";
 import Breadcrumbs from "@/src/components/ui/Breadcrumbs";
 import { buttonClass } from "@/src/components/ui/Button";
 import * as gTag from "@/lib/gtag";
+import ContractBuilderLink from "@/src/components/ContractBuilderLink";
 import { SECTIONS, normalizeChecked, type Checked, type ChecklistItem, type ItemState } from "./checklistData";
 import { exportToPdf, importFromPdf } from "./checklistPdf";
 
@@ -351,6 +352,19 @@ export default function ChecklistClient() {
                         </a>
                     </section>
                 </div>
+
+                {/* ── Наступний крок — договір ── */}
+                <section className="bg-surface md:border md:border-line rounded-[18px] md:rounded-card p-4 md:p-6 flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
+                    <div className="flex-1 flex flex-col gap-1">
+                        <h2 className="m-0 text-base md:text-lg font-bold">Квартира підходить? Наступний крок — договір</h2>
+                        <p className="m-0 text-sm md:text-[15px] leading-[1.6] text-muted">
+                            Заповни договір оренди онлайн і впиши те, що перевірив на огляді, в опис майна (додаток 1): стан приміщення, техніку, показники лічильників.
+                        </p>
+                    </div>
+                    <ContractBuilderLink placement="checklist_card" className={buttonClass("primary", "md", "h-[46px] text-[15px] shrink-0")}>
+                        Заповнити договір
+                    </ContractBuilderLink>
+                </section>
 
                 {/* ── Збережи та повернись пізніше ── */}
                 <section className="bg-surface md:border md:border-line rounded-[18px] md:rounded-card p-4 md:p-6 flex flex-col md:flex-row md:items-center gap-3 md:gap-6">

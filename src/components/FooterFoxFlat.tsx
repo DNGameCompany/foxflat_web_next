@@ -5,12 +5,14 @@ import Link from "next/link";
 import { event } from "@/lib/gtag";
 import { buttonClass } from "@/src/components/ui/Button";
 import { CITIES } from "@/src/components/main/cities";
+import { BUILDER_PATH } from "@/src/components/ContractBuilderLink";
 
 
 const TOOLS = [
     { href: "/tools/calculator",    label: "Калькулятор оренди" },
     { href: "/tools/checklist",     label: "Чеклист огляду квартири" },
     { href: "/docs/dogovir-orendy", label: "Договір оренди — шаблон" },
+    { href: BUILDER_PATH,           label: "Конструктор договору онлайн" },
 ];
 
 const PROJECTS = [
@@ -33,6 +35,11 @@ const PAGES = [
 const BOT_URL = "https://t.me/FoxFlat_bot?start=website_footer";
 const SUPPORT_URL = "https://t.me/FoxFlatSupport";
 const DESCRIPTION = "Це бот-сповіщувач, а не каталог: він надсилає лише нові оголошення, без архіву й перегляду бази.";
+
+/** Клік у конструктор договору — та сама подія, що й з інших місць (builder_entry_click). */
+function trackBuilderEntry(href: string, placement: string) {
+    if (href === BUILDER_PATH) event({ action: "builder_entry_click", category: "contract_builder", label: placement, params: { placement } });
+}
 
 const colTitle = "text-[13px] font-bold tracking-[.06em] uppercase text-peach";
 const colLink = "text-footer-text hover:text-white no-underline text-[15px] leading-[1.4] transition-colors";
@@ -104,7 +111,7 @@ export default function FooterFoxFlat() {
                     <nav aria-label="Інструменти" className="flex flex-col gap-3">
                         <span className={colTitle}>Інструменти</span>
                         {TOOLS.map((t) => (
-                            <Link key={t.href} href={t.href} className={colLink}>{t.label}</Link>
+                            <Link key={t.href} href={t.href} className={colLink} onClick={() => trackBuilderEntry(t.href, "footer")}>{t.label}</Link>
                         ))}
                     </nav>
 
@@ -157,7 +164,7 @@ export default function FooterFoxFlat() {
                         </summary>
                         <div className="px-4 pb-3.5">
                             {TOOLS.map((t) => (
-                                <Link key={t.href} href={t.href} className={`${colLink} min-h-10 flex items-center`}>{t.label}</Link>
+                                <Link key={t.href} href={t.href} className={`${colLink} min-h-10 flex items-center`} onClick={() => trackBuilderEntry(t.href, "footer_mobile")}>{t.label}</Link>
                             ))}
                         </div>
                     </details>

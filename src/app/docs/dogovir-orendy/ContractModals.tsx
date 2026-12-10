@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import * as gTag from "@/lib/gtag";
 import { buttonClass } from "@/src/components/ui/Button";
+import ContractBuilderLink from "@/src/components/ContractBuilderLink";
 
 export type ContractFormat = "pdf" | "docx";
 
@@ -88,7 +89,14 @@ export function DownloadWaitModal({
                     </button>
                 )}
             </div>
-            <div className="mt-6">
+            <div className="mt-6 bg-peach-tint rounded-2xl p-4 flex flex-col gap-2.5 text-center">
+                <span className="text-[15px] font-bold">Хочете одразу з вашими даними?</span>
+                <span className="text-[13px] text-muted">Заповніть договір онлайн — імена, адреса, суми та дати вже будуть у файлі.</span>
+                <ContractBuilderLink placement="contract_wait_modal" className={buttonClass("primary", "sm", "self-center")}>
+                    Заповнити онлайн
+                </ContractBuilderLink>
+            </div>
+            <div className="mt-3">
                 <AdPlaceholder compact />
             </div>
         </Overlay>
