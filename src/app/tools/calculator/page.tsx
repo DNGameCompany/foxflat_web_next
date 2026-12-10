@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import RentalCalculatorClient from "./RentalCalculatorClient";
 import FooterFoxFlat from "@/src/components/FooterFoxFlat";
+import { ORGANIZATION_SAME_AS } from "@/src/lib/social";
 
 interface BlogPost {
     slug: string;
@@ -83,7 +84,7 @@ export default async function RentalCalculatorPage() {
                 "name": "FoxFlat",
                 "url": "https://foxflat.com.ua/",
                 "logo": "https://foxflat.com.ua/images/logo.png",
-                "sameAs": ["https://t.me/FoxFlat_bot"],
+                "sameAs": ORGANIZATION_SAME_AS,
             },
             {
                 "@type": "WebSite",
