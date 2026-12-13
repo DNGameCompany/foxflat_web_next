@@ -55,8 +55,6 @@ module.exports = {
         '/admin/*',
         '/legal/*',
         '/order-confirmation',
-        // конструктор договору: noindex, доки не погоджено SEO-тексти сторінки
-        '/docs/konstruktor-dohovoru-orendy',
     ],
 
     robotsTxtOptions: {
