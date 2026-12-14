@@ -11,7 +11,7 @@ import {
 import { addMonthsMinusDay, formatDate, parseAmount, uahInWords } from "@/src/lib/contract/format";
 import { downloadContract, type ContractFormat } from "@/src/lib/contract/download";
 import type { ContractVariant } from "@/src/lib/contract/document";
-import { PREFILL_KEY, type BuilderPrefill } from "@/src/components/ContractBuilderLink";
+import { PREFILL_KEY, VARIANT_KEY, type BuilderPrefill } from "@/src/components/ContractBuilderLink";
 import BuilderPreview from "./BuilderPreview";
 import { fillStats, filledInSection, isSection, track } from "./builderAnalytics";
 import { CellInput, Chips, Field, Group, Row } from "./BuilderFields";
@@ -26,7 +26,6 @@ const ROLES: { label: string; value: Role }[] = [
     { label: "Рієлтор / посередник", value: "agent" },
 ];
 /** Повний (9 стор.) чи простий (3 стор.) договір — зберігаємо окремо від даних форми. */
-const VARIANT_KEY = "foxflat_contract_builder_variant";
 const VARIANTS: { label: string; value: ContractVariant }[] = [
     { label: "Повний — 9 сторінок", value: "full" },
     { label: "Простий — 3 сторінки", value: "simple" },
