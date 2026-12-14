@@ -301,6 +301,8 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
 
                 {intro}
 
+                <ContractSetup role={role} onRole={setRole} variant={variant} onVariant={setVariant} />
+
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,560px)_minmax(0,1fr)] lg:items-start">
                     {/* ── Форма ── */}
                     <section ref={formTopRef} aria-label="Заповнення договору" className="scroll-mt-4 bg-surface border border-line rounded-[22px] md:rounded-card shadow-card p-4 md:p-7 flex flex-col gap-6 min-w-0">
@@ -319,7 +321,7 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
                         )}
 
                         <div className="flex flex-col gap-7">
-                            {cur.id === "parties" && <StepParties data={data} update={update} role={role} onRole={setRole} variant={variant} onVariant={setVariant} />}
+                            {cur.id === "parties" && <StepParties data={data} update={update} />}
                             {cur.id === "object" && <StepObject data={data} update={update} simple={variant === "simple"} />}
                             {cur.id === "terms" && <StepTerms data={data} update={update} simple={variant === "simple"} />}
                             {cur.id === "conditions" && <StepConditions data={data} update={update} simple={variant === "simple"} />}
@@ -451,14 +453,15 @@ function PartyFields({ who, data, update }: StepProps & { who: "landlord" | "ten
     );
 }
 
-function StepParties({ data, update, role, onRole, variant, onVariant }: StepProps & {
+/** Вибір, що стосується всього договору, — окремо від кроків, тож доступний на кожному з них. */
+function ContractSetup({ role, onRole, variant, onVariant }: {
     role: Role | "";
     onRole: (r: Role | "") => void;
     variant: ContractVariant;
     onVariant: (v: ContractVariant | "") => void;
 }) {
     return (
-        <>
+        <section aria-label="Вибір договору" className="bg-surface border border-line rounded-[22px] md:rounded-card shadow-card p-4 md:p-7 grid gap-6 lg:gap-10 lg:grid-cols-2 lg:items-start">
             <Chips<ContractVariant>
                 label="Який договір складаємо?"
                 options={VARIANTS}
@@ -475,6 +478,13 @@ function StepParties({ data, update, role, onRole, variant, onVariant }: StepPro
                 onChange={onRole}
                 hint="Необов'язково. Це лише для нашої статистики — у договір не потрапляє."
             />
+        </section>
+    );
+}
+
+function StepParties({ data, update }: StepProps) {
+    return (
+        <>
             <Group title="Де й коли підписуєте">
                 <Row>
                     <Field label="Місто" value={data.city} onChange={(v) => update((d) => { d.city = v; })} placeholder="Київ" />

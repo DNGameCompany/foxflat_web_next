@@ -1,0 +1,63 @@
+# FoxFlat
+
+> FoxFlat — Telegram-бот, який моніторить платформи з оголошеннями про довгострокову оренду квартир у 22 містах України й надсилає нові оголошення за фільтрами користувача (місто, ціна, кількість кімнат тощо). На сайті також є безкоштовні інструменти для орендарів і орендодавців: шаблон договору оренди, конструктор договору, калькулятор витрат і чеклист огляду квартири.
+
+Важливо:
+
+- FoxFlat — не агентство нерухомості й не каталог: бот не продає і не здає житло та не має бази старих оголошень. Користувач отримує лише нові оголошення, які з'явилися після налаштування фільтрів, і зв'язується з автором на сайті, де оголошення опубліковане.
+- Платформи моніторяться кожні 15 хвилин.
+- Мова сайту й бота — українська.
+- Бот: https://t.me/FoxFlat_bot
+
+## Тарифи
+
+- Безкоштовний (0 грн): нові оголошення підбіркою не частіше ніж раз на 30 хвилин, стандартні діапазони ціни й площі, одне значення кількості кімнат, до 3 переходів на оголошення на день.
+- Преміум (99 грн за 7 днів або 199 грн за місяць): нові оголошення кожні 15 хвилин, фільтри за районом і поверхом, власні діапазони ціни й площі, кілька значень одночасно, необмежені переходи, збереження квартир.
+
+## Основні сторінки
+
+- [Головна](https://foxflat.com.ua/): як працює бот, тарифи, відповіді на запитання
+- [Відгуки](https://foxflat.com.ua/reviews): відгуки користувачів
+- [Контакти](https://foxflat.com.ua/contacts): підтримка
+- [Блог](https://foxflat.com.ua/blog): статті про оренду житла в Україні
+
+## Договір оренди та інструменти
+
+- [Договір оренди квартири](https://foxflat.com.ua/docs/dogovir-orendy): безкоштовний зразок у PDF і Word, 9 сторінок — договір найму за гл. 59 Цивільного кодексу України, опис майна, акти прийому-передачі та повернення. Зразок не замінює консультацію юриста
+- [Конструктор договору оренди](https://foxflat.com.ua/docs/konstruktor-dohovoru-orendy): заповнення договору онлайн, повний або простий варіант, завантаження у PDF чи Word; введені дані не надсилаються на сервер
+- [Калькулятор оренди](https://foxflat.com.ua/tools/calculator): розрахунок витрат на оренду разом із комунальними, заставою та комісією
+- [Чеклист огляду квартири](https://foxflat.com.ua/tools/checklist): що перевірити перед орендою
+
+## Корисні статті
+
+- [Договір оренди квартири: що обов'язково має бути](https://foxflat.com.ua/blog/dohovir-orendy-kvartyry-shcho-maye-buty)
+- [Комунальні платежі при оренді: хто платить і скільки](https://foxflat.com.ua/blog/komunalni-plateji-pri-orendi-kvartiry-v-ukraini)
+- [Депозит при оренді: навіщо потрібен і як повернути](https://foxflat.com.ua/blog/depozyt-pry-orendi-kvartyry-yak-povernuty)
+- [Виселення орендаря: права у 2026 році](https://foxflat.com.ua/blog/prava-orendaria-pry-vyselenni-ukraina-2026)
+- [Як перевірити власника квартири перед орендою](https://foxflat.com.ua/blog/yak-perevirty-vlasnyka-kvartyry-pered-orendoyu)
+- [Як не потрапити на шахраїв при оренді](https://foxflat.com.ua/blog/yak-ne-potrapyty-na-shakhraiiv-pry-orendi-kvartyry)
+
+## Міста
+
+- [Київ](https://foxflat.com.ua/misto/kyiv)
+- [Львів](https://foxflat.com.ua/misto/lviv)
+- [Одеса](https://foxflat.com.ua/misto/odesa)
+- [Харків](https://foxflat.com.ua/misto/kharkiv)
+- [Дніпро](https://foxflat.com.ua/misto/dnipro)
+- [Запоріжжя](https://foxflat.com.ua/misto/zaporizhzhia)
+- [Вінниця](https://foxflat.com.ua/misto/vinnytsia)
+- [Миколаїв](https://foxflat.com.ua/misto/mykolaiv)
+- [Чернігів](https://foxflat.com.ua/misto/chernihiv)
+- [Полтава](https://foxflat.com.ua/misto/poltava)
+- [Черкаси](https://foxflat.com.ua/misto/cherkasy)
+- [Суми](https://foxflat.com.ua/misto/sumy)
+- [Житомир](https://foxflat.com.ua/misto/zhytomyr)
+- [Рівне](https://foxflat.com.ua/misto/rivne)
+- [Луцьк](https://foxflat.com.ua/misto/lutsk)
+- [Тернопіль](https://foxflat.com.ua/misto/ternopil)
+- [Хмельницький](https://foxflat.com.ua/misto/khmelnytskyi)
+- [Кропивницький](https://foxflat.com.ua/misto/kropyvnytskyi)
+- [Ужгород](https://foxflat.com.ua/misto/uzhhorod)
+- [Івано-Франківськ](https://foxflat.com.ua/misto/ivano-frankivsk)
+- [Чернівці](https://foxflat.com.ua/misto/chernivtsi)
+- [Херсон](https://foxflat.com.ua/misto/kherson)
