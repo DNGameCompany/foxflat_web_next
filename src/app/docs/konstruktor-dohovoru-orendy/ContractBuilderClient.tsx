@@ -305,7 +305,7 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,560px)_minmax(0,1fr)] lg:items-start">
                     {/* ── Форма ── */}
                     <section ref={formTopRef} aria-label="Заповнення договору" className="scroll-mt-4 bg-surface border border-line rounded-[22px] md:rounded-card shadow-card p-4 md:p-7 flex flex-col gap-6 min-w-0">
-                        <Stepper step={step} onPick={(i) => goTo(i, "stepper")} />
+                        <Stepper step={step} onPick={(i) => goTo(i, "stepper")} onClear={clear} />
 
                         {prefilledFrom && step === 0 && (
                             <p className="m-0 text-sm text-muted bg-page rounded-[14px] px-4 py-3">
@@ -315,7 +315,7 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
 
                         {restored && step === 0 && (
                             <p className="m-0 text-sm text-muted bg-page rounded-[14px] px-4 py-3">
-                                Ми відновили вашу чернетку з цього браузера. Почати заново — кнопка «Очистити» внизу.
+                                Ми відновили вашу чернетку з цього браузера. Почати заново — кнопка «Очистити» вгорі форми.
                             </p>
                         )}
 
@@ -343,9 +343,6 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
                             )}
                             <button type="button" onClick={openPreview} className="lg:hidden h-12 px-2 text-[15px] font-medium text-accent-text-2 underline underline-offset-2">
                                 Переглянути документ
-                            </button>
-                            <button type="button" onClick={clear} className="ml-auto h-12 px-2 text-[15px] text-subtle hover:text-ink underline underline-offset-2">
-                                Очистити
                             </button>
                         </div>
 
@@ -394,33 +391,41 @@ export default function ContractBuilderClient({ intro, below }: { intro: ReactNo
 
 /* ───────────── кроки ───────────── */
 
-function Stepper({ step, onPick }: { step: number; onPick: (i: number) => void }) {
+function Stepper({ step, onPick, onClear }: { step: number; onPick: (i: number) => void; onClear: () => void }) {
     return (
-        <nav aria-label="Кроки">
-            <p className="m-0 mb-2.5 text-xs font-bold uppercase tracking-[0.06em] text-accent-text sm:hidden">
-                Крок {step + 1} з {STEPS.length} · {STEPS[step].title}
-            </p>
-            <ol className="m-0 p-0 list-none flex gap-1.5 overflow-x-auto [scrollbar-width:none] sm:flex-wrap">
-                {STEPS.map((s, i) => {
-                    const on = i === step;
-                    return (
-                        <li key={s.id} className="shrink-0">
-                            <button
-                                type="button"
-                                onClick={() => onPick(i)}
-                                aria-current={on ? "step" : undefined}
-                                className={`h-9 px-3 rounded-full text-sm font-medium border transition-colors flex items-center gap-1.5 ${
-                                    on ? "bg-ink text-white border-ink" : "bg-surface text-ink border-line-strong hover:border-ink"
-                                }`}
-                            >
-                                <span className={`tabular-nums ${on ? "text-accent" : "text-subtle"}`}>{i + 1}</span>
-                                <span className={on ? "" : "hidden sm:inline"}>{s.title}</span>
-                            </button>
-                        </li>
-                    );
-                })}
-            </ol>
-        </nav>
+        // «Очистити» — у рядку з «Крок N з M», над кроками
+        <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-3">
+                <p className="m-0 flex-1 min-w-0 text-xs font-bold uppercase tracking-[0.06em] text-accent-text">
+                    Крок {step + 1} з {STEPS.length} · {STEPS[step].title}
+                </p>
+                <button type="button" onClick={onClear} className="shrink-0 h-9 px-1 text-[15px] text-subtle hover:text-ink underline underline-offset-2">
+                    Очистити
+                </button>
+            </div>
+            <nav aria-label="Кроки">
+                <ol className="m-0 p-0 list-none flex gap-1.5 overflow-x-auto [scrollbar-width:none] sm:flex-wrap">
+                    {STEPS.map((s, i) => {
+                        const on = i === step;
+                        return (
+                            <li key={s.id} className="shrink-0">
+                                <button
+                                    type="button"
+                                    onClick={() => onPick(i)}
+                                    aria-current={on ? "step" : undefined}
+                                    className={`h-9 px-3 rounded-full text-sm font-medium border transition-colors flex items-center gap-1.5 ${
+                                        on ? "bg-ink text-white border-ink" : "bg-surface text-ink border-line-strong hover:border-ink"
+                                    }`}
+                                >
+                                    <span className={`tabular-nums ${on ? "text-accent" : "text-subtle"}`}>{i + 1}</span>
+                                    <span className={on ? "" : "hidden sm:inline"}>{s.title}</span>
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ol>
+            </nav>
+        </div>
     );
 }
 
