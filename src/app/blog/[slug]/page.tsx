@@ -30,6 +30,7 @@ export interface PostFull {
     content: string;
     category: "tips" | "news" | "guide";
     created_at: string;
+    updated_at?: string;
     read_time: number;
     cover_image?: string;
 }
@@ -77,12 +78,26 @@ export default async function BlogPostPage(
     const post = await getPost(slug);
     if (!post) notFound();
 
+    const postUrl = `https://foxflat.com.ua/blog/${post.slug}`;
+
+    // шлях Головна → Блог → Стаття; FAQPage не додаємо, доки у статтях немає справжнього блоку FAQ
+    const breadcrumbSchema = {
+        '@type': 'BreadcrumbList',
+        '@id': `${postUrl}#breadcrumb`,
+        itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Головна', item: 'https://foxflat.com.ua/' },
+            { '@type': 'ListItem', position: 2, name: 'Блог', item: 'https://foxflat.com.ua/blog' },
+            { '@type': 'ListItem', position: 3, name: post.title, item: postUrl },
+        ],
+    };
+
     const articleSchema = {
-        '@context': 'https://schema.org',
         '@type': 'Article',
+        '@id': `${postUrl}#article`,
         headline: post.title,
         description: post.excerpt,
         datePublished: post.created_at,
+        dateModified: post.updated_at ?? post.created_at,
         author: { '@type': 'Organization', name: 'FoxFlat', url: 'https://foxflat.com.ua' },
         publisher: {
             '@type': 'Organization',
@@ -90,9 +105,12 @@ export default async function BlogPostPage(
             url: 'https://foxflat.com.ua',
             logo: { '@type': 'ImageObject', url: 'https://foxflat.com.ua/images/logo.png', width: 544, height: 459 },
         },
-        mainEntityOfPage: { '@type': 'WebPage', '@id': `https://foxflat.com.ua/blog/${post.slug}` },
+        mainEntityOfPage: { '@type': 'WebPage', '@id': postUrl, breadcrumb: { '@id': `${postUrl}#breadcrumb` } },
         ...(post.cover_image ? { image: post.cover_image } : {}),
     };
+
+    // "<" екрануємо: заголовок і опис приходять з API і не мають закривати <script>
+    const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': [breadcrumbSchema, articleSchema] }).replace(/</g, '\\u003c');
 
     const { html, toc } = withHeadingIds(post.content);
 
@@ -100,7 +118,7 @@ export default async function BlogPostPage(
         <div className="min-h-screen w-full flex flex-col bg-page-mobile md:bg-page text-ink">
             <script
                 type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
+                dangerouslySetInnerHTML={{ __html: jsonLd }}
             />
             <HeaderFoxFlat />
             <main className="relative w-full text-ink">
