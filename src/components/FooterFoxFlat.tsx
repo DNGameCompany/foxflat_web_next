@@ -14,6 +14,7 @@ const TOOLS = [
     { href: "/tools/calculator",    label: "Калькулятор оренди" },
     { href: "/tools/checklist",     label: "Чеклист огляду квартири" },
     { href: "/docs/dogovir-orendy", label: "Договір оренди — шаблон" },
+    { href: "/docs/prostyi-dohovir-orendy", label: "Простий договір оренди" },
     { href: BUILDER_PATH,           label: "Конструктор договору онлайн" },
 ];
 

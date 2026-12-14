@@ -150,7 +150,11 @@ export default function ContractBuilderPage() {
                                     <Link href="/docs/dogovir-orendy" className="text-ink underline decoration-line-strong underline-offset-2 hover:text-accent-text-2">
                                         завантажте порожній шаблон договору оренди
                                     </Link>{" "}
-                                    у PDF або Word.
+                                    або{" "}
+                                    <Link href="/docs/prostyi-dohovir-orendy" className="text-ink underline decoration-line-strong underline-offset-2 hover:text-accent-text-2">
+                                        простий на 3 сторінки
+                                    </Link>{" "}
+                                    у PDF чи Word.
                                 </p>
                             </div>
                         </section>
