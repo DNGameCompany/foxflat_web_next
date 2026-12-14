@@ -9,6 +9,7 @@ import { buttonClass } from "@/src/components/ui/Button";
 import * as gTag from "@/lib/gtag";
 import { addDoc, collection, doc, increment, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import ContractBuilderLink from "@/src/components/ContractBuilderLink";
 import ContractPreview from "./ContractPreview";
 import { AfterDownloadModal, DownloadWaitModal, type ContractFormat } from "./ContractModals";
 import { CHECKLIST, DOC_SECTIONS, LEGAL_ARTICLES, QUICK_JUMP, RELATED_ARTICLES, faqs } from "./contractData";
@@ -337,6 +338,14 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                                         Ви вже завантажили договір {LIMIT_MAX} разів за годину. Спробуйте знову через {minutesLeft} хв.
                                     </p>
                                 )}
+                                <div className="flex flex-col gap-2 pt-1 border-t border-line/70">
+                                    <span className="pt-3 text-[13px] text-muted leading-snug text-center">
+                                        Заповніть договір онлайн — імена, адреса, суми та дати вже будуть у файлі.
+                                    </span>
+                                    <ContractBuilderLink placement="contract_page_card" className={buttonClass("secondary", "md", "w-full text-[15px]")}>
+                                        Заповнити онлайн
+                                    </ContractBuilderLink>
+                                </div>
                             </div>
 
                             <div className="order-3 lg:order-none bg-surface border border-line rounded-card px-5 lg:px-6 py-4 lg:py-5 flex flex-col">
