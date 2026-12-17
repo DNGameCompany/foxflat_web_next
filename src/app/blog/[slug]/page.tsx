@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import BlogPost from "./BlogPost.client";
 import BlogSidebar from "./BlogSidebar";
+import RelatedPosts from "./RelatedPosts";
 import HeaderFoxFlat from "@/src/components/HeaderFoxFlat";
 import FooterFoxFlat from "@/src/components/FooterFoxFlat";
 
@@ -124,7 +125,10 @@ export default async function BlogPostPage(
             <main className="relative w-full text-ink">
                 <div className="max-w-container mx-auto px-4 md:px-6 pt-4 md:pt-7 pb-14 md:pb-[72px]">
                     <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,760px)_300px] lg:justify-between lg:items-start">
-                        <BlogPost post={post} html={html} toc={toc} />
+                        <div className="min-w-0">
+                            <BlogPost post={post} html={html} toc={toc} />
+                            <RelatedPosts currentSlug={slug} />
+                        </div>
                         <div className="hidden lg:block sticky top-24">
                             <BlogSidebar currentSlug={slug} toc={toc} />
                         </div>
