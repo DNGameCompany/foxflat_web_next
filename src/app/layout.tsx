@@ -4,6 +4,7 @@ import Script from "next/script";
 import { Roboto } from 'next/font/google';
 import MobileTabBar from '@/src/components/MobileTabBar';
 import BotClickTracker from '@/src/components/BotClickTracker';
+import PageViewTracker from '@/src/components/PageViewTracker';
 
 const roboto = Roboto({
     weight: ['400', '500', '700'],
@@ -37,9 +38,7 @@ export default function RootLayout({
                         window.dataLayer = window.dataLayer || [];
                         function gtag(){dataLayer.push(arguments);}
                         gtag('js', new Date());
-                        gtag('config', 'G-Q0P6Y748W1', {
-                            page_path: window.location.pathname,
-                        });
+                        gtag('config', 'G-Q0P6Y748W1');
                     `}
                     </Script>
                 </>
@@ -47,6 +46,7 @@ export default function RootLayout({
             {children}
             <MobileTabBar />
             <BotClickTracker />
+            <PageViewTracker />
         </body>
         </html>
     )

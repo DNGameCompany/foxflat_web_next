@@ -9,6 +9,17 @@ export type EventParams = Record<string, string | number | undefined> & {
     campaign?: never
 }
 
+// Перегляд сторінки після переходу без перезавантаження (див. PageViewTracker)
+export const pageView = (referrer: string) => {
+    if (typeof window !== "undefined" && typeof window.gtag === "function" && process.env.NODE_ENV === "production") {
+        window.gtag("event", "page_view", {
+            page_location: window.location.href,
+            page_referrer: referrer,
+            page_title: document.title,
+        })
+    }
+}
+
 // Відправка подій у GA4
 export const event = ({
                           action,
