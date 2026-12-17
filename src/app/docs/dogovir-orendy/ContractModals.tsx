@@ -173,11 +173,22 @@ export function AfterDownloadModal({
             <div className="flex flex-col gap-3">
                 <ActionRow
                     highlight
+                    icon={<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>}
+                    title="Ще шукаєте квартиру?"
+                    text="Бот надсилає нові оголошення в Telegram."
+                    action={
+                        <a href="https://t.me/FoxFlat_bot?start=website_contract" target="_blank" rel="noopener noreferrer" className={rowBtn(true)}
+                           data-ga-placement="contract_after_download">
+                            Запустити
+                        </a>
+                    }
+                />
+                <ActionRow
                     icon={<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s7-3.5 7-9V5l-7-3-7 3v7c0 5.5 7 9 7 9z" /><path d="M9 12l2 2 4-4" /></svg>}
                     title="Перевірте власника квартири"
                     text="Витяг з реєстру покаже власника, арешти й обтяження."
                     action={
-                        <Link href="/blog/yak-perevirty-vlasnyka-kvartyry-pered-orendoyu" className={rowBtn(true)}
+                        <Link href="/blog/yak-perevirty-vlasnyka-kvartyry-pered-orendoyu" className={rowBtn(false)}
                               onClick={() => gTag.event({ action: "after_download_click", category: "contract_page", label: "check_owner", params: { format } })}>
                             Перевірити
                         </Link>
@@ -193,17 +204,6 @@ export function AfterDownloadModal({
                               onClick={() => gTag.event({ action: "after_download_click", category: "contract_page", label: "ad_placeholder", params: { format } })}>
                             Розмістити
                         </Link>
-                    }
-                />
-                <ActionRow
-                    icon={<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>}
-                    title="Ще шукаєте квартиру?"
-                    text="Бот надсилає нові оголошення в Telegram."
-                    action={
-                        <a href="https://t.me/FoxFlat_bot?start=website_contract" target="_blank" rel="noopener noreferrer" className={rowBtn(false)}
-                           data-ga-placement="contract_after_download">
-                            Запустити
-                        </a>
                     }
                 />
             </div>
