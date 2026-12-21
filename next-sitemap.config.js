@@ -6,6 +6,9 @@ module.exports = {
     sitemapSize: 1000,
     changefreq: 'weekly',
     priority: 0.8,
+    // Час білду — не дата зміни сторінки: Google перестає довіряти lastmod, якщо він міняється з кожним деплоєм.
+    // Тому lastmod лише там, де відома справжня дата (статті з API); статичні сторінки й міста — без нього.
+    autoLastmod: false,
 
     additionalPaths: async () => {
         const cities = [
@@ -17,7 +20,6 @@ module.exports = {
             loc: `/misto/${slug}`,
             changefreq: 'monthly',
             priority: 0.7,
-            lastmod: new Date().toISOString(),
         }));
 
         // Блог — тягнемо опубліковані пости з API
@@ -31,11 +33,14 @@ module.exports = {
                 loc: `/blog/${post.slug}`,
                 changefreq: 'monthly',
                 priority: 0.6,
-                lastmod: post.updated_at || post.created_at || new Date().toISOString(),
+                lastmod: post.updated_at || post.created_at,
             }));
         } catch (e) {
             console.warn('[sitemap] Не вдалось завантажити блог-пости:', e.message);
         }
+
+        // /blog змінюється, коли змінюється якась стаття
+        const blogLastmod = blogPaths.map((p) => p.lastmod).filter(Boolean).sort().pop();
 
         return [
             // Блог індексна сторінка
@@ -43,7 +48,7 @@ module.exports = {
                 loc: '/blog',
                 changefreq: 'weekly',
                 priority: 0.8,
-                lastmod: new Date().toISOString(),
+                ...(blogLastmod && { lastmod: blogLastmod }),
             },
             ...cities,
             ...blogPaths,
