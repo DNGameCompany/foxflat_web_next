@@ -338,6 +338,9 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                                         Ви вже завантажили договір {LIMIT_MAX} разів за годину. Спробуйте знову через {minutesLeft} хв.
                                     </p>
                                 )}
+                                <p className="m-0 text-[13px] leading-snug text-muted text-center">
+                                    ⚠ Це зразок, а не юридична консультація. Перед підписанням радимо показати договір юристу.
+                                </p>
                                 <div className="flex flex-col gap-2 pt-1 border-t border-line/70">
                                     <span className="pt-3 text-[13px] text-muted leading-snug text-center">
                                         Заповніть договір онлайн — імена, адреса, суми та дати вже будуть у файлі.
@@ -345,6 +348,11 @@ export default function RentalContractClient({ pdfUrl }: { pdfUrl: string }) {
                                     <ContractBuilderLink placement="contract_page_card" className={buttonClass("secondary", "md", "w-full text-[15px]")}>
                                         Заповнити онлайн
                                     </ContractBuilderLink>
+                                    <Link href="/docs/prostyi-dohovir-orendy"
+                                          onClick={() => gTag.event({ action: "click_contract_variant_link", category: "contract_page", label: "to_simple" })}
+                                          className="self-center inline-flex items-center min-h-11 text-[15px] text-accent-text-2 hover:text-accent-text underline underline-offset-2">
+                                        Простий договір — 3 сторінки
+                                    </Link>
                                 </div>
                             </div>
 

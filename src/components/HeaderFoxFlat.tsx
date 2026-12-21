@@ -21,6 +21,7 @@ const NAV_LINKS: NavLink[] = [
         href: '/docs/dogovir-orendy', label: 'Договір оренди', inTabBar: true,
         sub: [
             { href: '/docs/dogovir-orendy', label: 'Шаблон договору', hint: 'PDF і Word, заповнити від руки' },
+            { href: '/docs/prostyi-dohovir-orendy', label: 'Простий договір', hint: '3 сторінки, PDF і Word' },
             { href: BUILDER_PATH,           label: 'Конструктор договору', hint: 'Заповнити онлайн і завантажити' },
         ],
     },
@@ -170,23 +171,22 @@ export default function HeaderFoxFlat() {
                     <ul className="flex flex-col">
                         {NAV_LINKS.flatMap(({ href, label, inTabBar, sub }) => {
                             const active = isActive(href);
-                            // конструктора немає в нижній панелі — у бургері він видимий і на телефоні
-                            const builder = sub?.find((s) => s.href === BUILDER_PATH);
-                            const builderItem = builder ? (
-                                <li key={builder.href}>
+                            // простого договору й конструктора немає в нижній панелі — у бургері вони видимі й на телефоні
+                            const subItems = (sub ?? []).filter((s) => s.href !== href).map((s) => (
+                                <li key={s.href}>
                                     <Link
-                                        href={builder.href}
-                                        aria-current={isActive(builder.href) ? 'page' : undefined}
-                                        onClick={() => trackBuilder(builder.href, 'header_menu')}
+                                        href={s.href}
+                                        aria-current={isActive(s.href) ? 'page' : undefined}
+                                        onClick={() => trackBuilder(s.href, 'header_menu')}
                                         className={`flex items-center justify-between min-h-12 px-3.5 rounded-btn no-underline text-base font-medium ${
-                                            isActive(builder.href) ? 'bg-peach-tint text-accent-text' : 'text-ink hover:bg-page'
+                                            isActive(s.href) ? 'bg-peach-tint text-accent-text' : 'text-ink hover:bg-page'
                                         }`}
                                     >
-                                        {builder.label}
+                                        {s.label}
                                         <span aria-hidden="true" className="text-[#A8A8B4] text-xl">›</span>
                                     </Link>
                                 </li>
-                            ) : null;
+                            ));
                             return [(
                                 <li key={href} className={inTabBar ? 'hidden md:block' : undefined}>
                                     <Link
@@ -200,7 +200,7 @@ export default function HeaderFoxFlat() {
                                         <span aria-hidden="true" className="text-[#A8A8B4] text-xl">›</span>
                                     </Link>
                                 </li>
-                            ), builderItem];
+                            ), ...subItems];
                         })}
                     </ul>
                     <a
